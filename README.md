@@ -9,6 +9,10 @@
   <img src="https://img.shields.io/badge/License-MIT-1bd96a" alt="MIT License" />
 </p>
 
+<p align="center">
+  🇷🇺 <b>Русский</b> · 🇬🇧 <a href="README.en.md">English</a>
+</p>
+
 Лёгкий и быстрый лаунчер Minecraft для Windows на Rust и Tauri. Весит ~6.5 МБ, открывается моментально и не грузит систему.
 
 ## Что умеет
