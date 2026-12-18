@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" type="image/png" href="icon.png" />
 <title>GreenPrism Launcher</title>
+<script src="tauri_bridge.js"></script>
 <style>
   :root, [data-theme="emerald"] {
     color-scheme: dark;
@@ -2575,7 +2576,7 @@
     <div class="tb-brand-collapsed">
       <img src="icon.png" alt="" />
       <span class="tb-brand-name">GreenPrism</span>
-      <span class="titlebar-pill">v1.0</span>
+      <span class="titlebar-pill">v1.0.1</span>
     </div>
 
     <div class="tb-nav-group">
@@ -2640,7 +2641,7 @@
       <div>
         <div style="display:flex;align-items:center;gap:7px;">
           <div class="brand-title">GreenPrism</div>
-          <span class="titlebar-pill">v1.0</span>
+          <span class="titlebar-pill">v1.0.1</span>
         </div>
         <div class="brand-sub">Modrinth + CurseForge</div>
       </div>
@@ -4443,11 +4444,12 @@
     }
     applyTheme(state.theme, state.ambient_glow);
     renderAll();
-    if (state.boot_ms) {
-      const sec = (state.boot_ms / 1000).toFixed(2);
-      document.getElementById('statusText').textContent = `Готов к запуску • старт ${sec} с`;
-    }
-    requestAnimationFrame(() => moveNavIndicator('library'));
+    requestAnimationFrame(() => {
+      moveNavIndicator('library');
+      if (window.pywebview && window.pywebview.api && window.pywebview.api.win_show) {
+        window.pywebview.api.win_show();
+      }
+    });
 
     if (state.sidebar_collapsed) {
       document.body.classList.add('sidebar-hidden');

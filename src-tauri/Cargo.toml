@@ -1,0 +1,50 @@
+[package]
+name = "greenprism"
+version = "1.0.1"
+edition = "2021"
+description = "GreenPrism Minecraft Launcher (Rust + Tauri v2)"
+
+[lib]
+name = "greenprism_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "greenprism"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-runtime = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+futures-util = "0.3"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+sha1 = "0.10"
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+uuid = { version = "1", features = ["v3", "v4"] }
+regex = "1"
+chrono = "0.4"
+dirs = "5"
+rfd = "0.15"
+open = "5"
+discord-rich-presence = "0.2"
+walkdir = "2"
+urlencoding = "2"
+toml = "0.8"
+tempfile = "3"
+which = "7"
+rayon = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
