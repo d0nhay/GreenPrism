@@ -1,0 +1,3 @@
+* text=auto
+*.rs linguist-detectable=true
+*.bat text eol=crlf
