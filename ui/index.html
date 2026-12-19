@@ -1295,45 +1295,117 @@
   .field label svg { width: 15px; height: 15px; stroke: var(--accent); }
   .field .input, .field select { width: 100%; }
 
-  /* Theme Cards */
+  /* Theme Cards (Modrinth-style preview + radio footer) */
   .theme-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+    gap: 12px;
   }
   .theme-card {
-    border-radius: 12px; padding: 10px;
-    border: 2px solid var(--border);
-    background: var(--bg-input);
-    cursor: pointer; text-align: left;
-    transition: all var(--ease);
+    border-radius: 13px;
+    padding: 0;
+    overflow: hidden;
+    border: 1.5px solid var(--border);
+    background: var(--bg-card-solid);
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    transition: transform var(--ease), border-color var(--ease), box-shadow var(--ease);
     color: var(--text);
   }
   .theme-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
-  .theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
-  .theme-swatch {
-    height: 30px; border-radius: 8px; margin-bottom: 8px;
-    display: flex; align-items: center; justify-content: flex-end; padding: 5px;
-    border: 1px solid rgba(255,255,255,0.08);
-  }
-  .theme-swatch span { width: 14px; height: 14px; border-radius: 50%; }
-  .theme-name { font-size: 12px; font-weight: 750; }
-  .theme-card-glass {
+  .theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-dim); }
+  .theme-preview {
+    height: 76px;
+    padding: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     position: relative;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
-    border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 16px rgba(0, 0, 0, 0.25);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    overflow: hidden;
   }
-  .theme-card-glass:hover {
-    transform: translateY(-2px);
-    border-color: rgba(125, 211, 252, 0.5) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 20px rgba(56, 189, 248, 0.3) !important;
+  .theme-mini-ui {
+    width: 100%;
+    height: 100%;
+    border-radius: 9px;
+    padding: 9px 10px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
   }
-  .theme-card-glass.active {
-    border-color: #38bdf8 !important;
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  .theme-mini-ico {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+  .theme-mini-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+  .theme-mini-l1 {
+    height: 6px;
+    width: 78%;
+    border-radius: 99px;
+    background: rgba(226, 232, 240, 0.78);
+  }
+  .theme-mini-l2 {
+    height: 5px;
+    width: 52%;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.42);
+  }
+  .theme-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 11px;
+    background: var(--bg-card-solid);
+    border-top: 1px solid var(--border);
+  }
+  .theme-radio {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1.5px solid var(--muted);
+    display: grid;
+    place-items: center;
+    transition: border-color var(--ease), background var(--ease);
+  }
+  .theme-radio::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    transform: scale(0);
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .theme-card.active .theme-radio {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .theme-card.active .theme-radio::after {
+    transform: scale(1);
+  }
+  .theme-name {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color var(--ease);
+  }
+  .theme-card.active .theme-name {
+    color: var(--text);
+    font-weight: 750;
   }
 
   .loader-pills { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
@@ -2548,6 +2620,99 @@
     background: var(--bg-card); border: 1px dashed var(--border-strong);
     border-radius: 15px; padding: 36px; text-align: center; color: var(--muted);
   }
+
+  /* ---------------- Titlebar Update Pill ---------------- */
+  .tb-update-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 11px; border-radius: 99px;
+    background: var(--accent-dim);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-size: 11.5px; font-weight: 800;
+    cursor: pointer; flex-shrink: 0;
+    transition: all 0.16s ease;
+  }
+  .tb-update-pill svg { width: 13px; height: 13px; stroke: currentColor; flex-shrink: 0; }
+  .tb-update-pill:hover {
+    filter: brightness(1.1);
+    box-shadow: 0 0 14px var(--accent-glow);
+    transform: translateY(-0.5px);
+  }
+
+  /* ---------------- Tabbed Settings (Modrinth-style) ---------------- */
+  .settings-tabs {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px; border-radius: 12px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    margin-bottom: 16px; flex-wrap: wrap;
+  }
+  .settings-tab-btn {
+    position: relative;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 14px; border-radius: 9px;
+    border: 1px solid transparent; background: transparent;
+    color: var(--muted); font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: all 0.16s ease;
+  }
+  .settings-tab-btn svg { width: 15px; height: 15px; stroke: currentColor; flex-shrink: 0; }
+  .settings-tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .settings-tab-btn.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .settings-tab-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-glow);
+    display: none; flex-shrink: 0;
+  }
+  .settings-pane { display: none; }
+  .settings-pane.active {
+    display: block;
+    animation: viewIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .about-card, .update-card {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    transition: border-color var(--ease), background var(--ease);
+  }
+  .about-card {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap;
+  }
+  .about-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .about-logo { width: 42px; height: 42px; border-radius: 11px; flex-shrink: 0; }
+  .update-card { margin-top: 12px; }
+  .update-card.has-update {
+    border-color: var(--accent);
+    background: linear-gradient(135deg, var(--accent-dim), var(--bg-input));
+  }
+  .update-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+  }
+  .update-actions {
+    display: none; gap: 8px; flex-wrap: wrap;
+    margin-top: 12px; padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .update-notes {
+    display: none;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(0,0,0,0.22);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px; line-height: 1.5;
+    white-space: pre-wrap;
+    max-height: 190px; overflow-y: auto;
+    user-select: text;
+  }
 </style>
 </head>
 <body>
@@ -2576,7 +2741,7 @@
     <div class="tb-brand-collapsed">
       <img src="icon.png" alt="" />
       <span class="tb-brand-name">GreenPrism</span>
-      <span class="titlebar-pill">v1.0.1</span>
+      <span class="titlebar-pill">v1.0.2</span>
     </div>
 
     <div class="tb-nav-group">
@@ -2603,6 +2768,11 @@
 
   <div class="tb-right">
     <div class="tb-drag-spacer"></div>
+
+    <button type="button" class="tb-update-pill" id="tbUpdatePill" style="display:none;" title="Доступна новая версия GreenPrism" onclick="openUpdateFromTitlebar()">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/></svg>
+      <span id="tbUpdateText">Обновление</span>
+    </button>
 
     <button type="button" class="tb-status-pill" id="tbStatusPill" title="Статус лаунчера" onclick="onTitlebarStatusClick()">
       <span class="tb-status-dot"></span>
@@ -2641,7 +2811,7 @@
       <div>
         <div style="display:flex;align-items:center;gap:7px;">
           <div class="brand-title">GreenPrism</div>
-          <span class="titlebar-pill">v1.0.1</span>
+          <span class="titlebar-pill">v1.0.2</span>
         </div>
         <div class="brand-sub">Modrinth + CurseForge</div>
       </div>
@@ -2976,175 +3146,225 @@
       <div class="header-row">
         <h1>Настройки</h1>
       </div>
+
+      <div class="settings-tabs" id="settingsTabs">
+        <button type="button" class="settings-tab-btn active" data-stab="appearance" onclick="setSettingsTab('appearance')">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          Внешний вид
+        </button>
+        <button type="button" class="settings-tab-btn" data-stab="game" onclick="setSettingsTab('game')">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          Игра и Java
+        </button>
+        <button type="button" class="settings-tab-btn" data-stab="about" onclick="setSettingsTab('about')">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          Интеграции и о лаунчере
+          <span class="settings-tab-dot" id="settingsUpdateDot"></span>
+        </button>
+      </div>
+
       <div class="panel">
-        <div class="cache-banner" style="justify-content:space-between;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-            <div>
-              <b>Локальный кэш версий</b> (<span id="cachedCount">0</span> версий).
-              Списки версий сохраняются на диске.
-            </div>
+        <!-- Вкладка 1: Внешний вид -->
+        <div id="settingsPane-appearance" class="settings-pane active">
+          <div class="field">
+            <label>Тема оформления</label>
+            <div class="theme-grid" id="themeGrid"></div>
           </div>
-          <button class="btn btn-ghost" style="padding:7px 12px;font-size:12px;" onclick="forceRefreshVersions()">Обновить версии</button>
-        </div>
 
-        <div class="field">
-          <label>Тема оформления (применяется сразу)</label>
-          <div class="theme-grid" id="themeGrid"></div>
-        </div>
-
-        <div class="field" style="margin-top:22px;">
-          <label>
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            Фон лаунчера
-          </label>
-          <div class="bg-settings-card">
-            <div class="bg-controls-top">
-              <div class="bg-preview-wrap">
-                <div class="bg-preview-thumb" id="bgPreviewThumb">
-                  <span id="bgEmptyHint" style="font-size:11px;color:var(--muted);">Без фона</span>
+          <div class="field" style="margin-top:22px;">
+            <label>
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              Фон лаунчера
+            </label>
+            <div class="bg-settings-card">
+              <div class="bg-controls-top">
+                <div class="bg-preview-wrap">
+                  <div class="bg-preview-thumb" id="bgPreviewThumb">
+                    <span id="bgEmptyHint" style="font-size:11px;color:var(--muted);">Без фона</span>
+                  </div>
+                  <div>
+                    <div style="font-size:13.5px;font-weight:700;" id="bgStatusTitle">Стандартный фон</div>
+                    <div style="font-size:11.5px;color:var(--muted);margin-top:2px;" id="bgStatusSub">Картинка не выбрана (используется цвет темы)</div>
+                  </div>
                 </div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <button type="button" class="btn btn-ghost" onclick="selectCustomBackground()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    Выбрать фон
+                  </button>
+                  <button type="button" class="btn btn-ghost" id="bgResetBtn" onclick="resetCustomBackground()" style="display:none;">
+                    Сбросить
+                  </button>
+                </div>
+              </div>
+
+              <div id="bgSlidersWrap" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+                <div style="margin-bottom:14px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                    <span style="font-size:12.5px;font-weight:700;">Затемнение</span>
+                    <span class="ram-value-pill" id="bgDimLabel" style="font-size:11.5px;padding:2px 8px;">55%</span>
+                  </div>
+                  <input type="range" id="bgDimSlider" min="0" max="90" step="1" value="55" oninput="onBgDimInput(this.value)" onchange="onBgSettingChange()" />
+                </div>
+
                 <div>
-                  <div style="font-size:13.5px;font-weight:700;" id="bgStatusTitle">Стандартный фон</div>
-                  <div style="font-size:11.5px;color:var(--muted);margin-top:2px;" id="bgStatusSub">Картинка не выбрана (используется цвет темы)</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                    <span style="font-size:12.5px;font-weight:700;">Размытие</span>
+                    <span class="ram-value-pill" id="bgBlurLabel" style="font-size:11.5px;padding:2px 8px;">4 px</span>
+                  </div>
+                  <input type="range" id="bgBlurSlider" min="0" max="20" step="1" value="4" oninput="onBgBlurInput(this.value)" onchange="onBgSettingChange()" />
                 </div>
-              </div>
-              <div style="display:flex;gap:8px;align-items:center;">
-                <button type="button" class="btn btn-ghost" onclick="selectCustomBackground()">
-                  <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  Выбрать фон
-                </button>
-                <button type="button" class="btn btn-ghost" id="bgResetBtn" onclick="resetCustomBackground()" style="display:none;">
-                  Сбросить
-                </button>
               </div>
             </div>
+          </div>
 
-            <div id="bgSlidersWrap" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
-              <div style="margin-bottom:14px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                  <span style="font-size:12.5px;font-weight:700;">Затемнение</span>
-                  <span class="ram-value-pill" id="bgDimLabel" style="font-size:11.5px;padding:2px 8px;">55%</span>
-                </div>
-                <input type="range" id="bgDimSlider" min="0" max="90" step="1" value="55" oninput="onBgDimInput(this.value)" onchange="onBgSettingChange()" />
-              </div>
-
+          <div class="field" style="margin-bottom:0;">
+            <div class="toggle-row" style="margin-bottom:0;">
               <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                  <span style="font-size:12.5px;font-weight:700;">Размытие</span>
-                  <span class="ram-value-pill" id="bgBlurLabel" style="font-size:11.5px;padding:2px 8px;">4 px</span>
+                <div style="font-size:13.5px;font-weight:700;">Фоновая подсветка</div>
+                <div style="font-size:11.5px;color:var(--muted);">Подсветка верхней области под акцент темы или сборки</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setAmbientGlow" checked onchange="previewGlowToggle(this.checked); autoSaveSettings(true);">
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Вкладка 2: Игра и Java -->
+        <div id="settingsPane-game" class="settings-pane">
+          <div class="field">
+            <label>Никнейм <span style="color:var(--muted);font-weight:400;">(для Ely.by настраивается в окне профилей)</span></label>
+            <div class="path-row">
+              <input id="setNick" class="input" oninput="autoSaveSettings(false)" onblur="autoSaveSettings(true)" />
+              <button type="button" class="btn btn-ghost" onclick="openProfileModal()">Профили / Ely.by</button>
+            </div>
+            <div id="elyNickHint" style="display:none;margin-top:6px;font-size:12px;color:#34d399;font-weight:650;">Активен аккаунт Ely.by — скин и авторизация подключены.</div>
+          </div>
+
+          <div class="field">
+            <div class="ram-card">
+              <div class="ram-head">
+                <div>
+                  <label style="margin:0;">Выделенная память (RAM)</label>
+                  <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">Память для JVM (1–16 ГБ, шаг 128 МБ)</div>
                 </div>
-                <input type="range" id="bgBlurSlider" min="0" max="20" step="1" value="4" oninput="onBgBlurInput(this.value)" onchange="onBgSettingChange()" />
+                <span id="ramLabel" class="ram-value-pill">4096 МБ • 4 ГБ</span>
+              </div>
+              <input id="setRam" type="range" min="1024" max="16384" step="128" value="4096" oninput="updateRamUI(this.value)" onchange="autoSaveSettings(true)" />
+              <div class="ram-scale-row">
+                <div class="ram-presets" id="ramPresets">
+                  <button type="button" class="ram-preset-btn" data-mb="2048" onclick="setRamPreset(2048)">2 ГБ</button>
+                  <button type="button" class="ram-preset-btn" data-mb="4096" onclick="setRamPreset(4096)">4 ГБ</button>
+                  <button type="button" class="ram-preset-btn" data-mb="6144" onclick="setRamPreset(6144)">6 ГБ</button>
+                  <button type="button" class="ram-preset-btn" data-mb="8192" onclick="setRamPreset(8192)">8 ГБ</button>
+                  <button type="button" class="ram-preset-btn" data-mb="12288" onclick="setRamPreset(12288)">12 ГБ</button>
+                  <button type="button" class="ram-preset-btn" data-mb="16384" onclick="setRamPreset(16384)">16 ГБ</button>
+                </div>
+                <span style="font-size:11px;color:var(--muted);">Шаг: 128 МБ</span>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="field">
-          <div class="toggle-row">
-            <div>
-              <div style="font-size:13.5px;font-weight:700;">Фоновая подсветка</div>
-              <div style="font-size:11.5px;color:var(--muted);">Подсветка верхней области под акцент темы или сборки</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="setAmbientGlow" checked onchange="previewGlowToggle(this.checked); autoSaveSettings(true);">
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="toggle-row">
-            <div>
-              <div style="font-size:13.5px;font-weight:700;">Безрамочное окно</div>
-              <div style="font-size:11.5px;color:var(--muted);">Кастомная верхняя панель (требуется перезапуск)</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="setFrameless" checked onchange="autoSaveSettings(true);">
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="toggle-row">
-            <div>
-              <div style="font-size:13.5px;font-weight:700;">Автоустановка зависимостей</div>
-              <div style="font-size:11.5px;color:var(--muted);">Автоматическая загрузка обязательных библиотек модов (Fabric API, Cloth Config и др.)</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="setAutoDeps" checked onchange="autoSaveSettings(true);">
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="toggle-row">
-            <div>
-              <div style="font-size:13.5px;font-weight:700;">Скрывать лаунчер при запуске игры</div>
-              <div style="font-size:11.5px;color:var(--muted);">Сворачивает окно на время игры и возвращает после выхода</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="setHideOnLaunch" onchange="autoSaveSettings(true);">
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="toggle-row">
-            <div>
-              <div style="font-size:13.5px;font-weight:700;">Discord Rich Presence</div>
-              <div style="font-size:11.5px;color:var(--muted);">Отображение статуса лаунчера и запущенной сборки в Discord</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="setDiscordRpc" checked onchange="toggleDiscordRpc(this.checked); autoSaveSettings(true);">
-              <span class="slider"></span>
-            </label>
-          </div>
-        </div>
-
-        <div class="field">
-          <label>Никнейм <span style="color:var(--muted);font-weight:400;">(для Ely.by настраивается в окне профилей)</span></label>
-          <div class="path-row">
-            <input id="setNick" class="input" oninput="autoSaveSettings(false)" onblur="autoSaveSettings(true)" />
-            <button type="button" class="btn btn-ghost" onclick="openProfileModal()">Профили / Ely.by</button>
-          </div>
-          <div id="elyNickHint" style="display:none;margin-top:6px;font-size:12px;color:#34d399;font-weight:650;">Активен аккаунт Ely.by — скин и авторизация подключены.</div>
-        </div>
-
-        <div class="field">
-          <div class="ram-card">
-            <div class="ram-head">
+          <div class="field">
+            <div class="toggle-row">
               <div>
-                <label style="margin:0;">Выделенная память (RAM)</label>
-                <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">Память для JVM (1–16 ГБ, шаг 128 МБ)</div>
+                <div style="font-size:13.5px;font-weight:700;">Автоустановка зависимостей</div>
+                <div style="font-size:11.5px;color:var(--muted);">Автоматическая загрузка обязательных библиотек модов (Fabric API, Cloth Config и др.)</div>
               </div>
-              <span id="ramLabel" class="ram-value-pill">4096 МБ • 4 ГБ</span>
+              <label class="switch">
+                <input type="checkbox" id="setAutoDeps" checked onchange="autoSaveSettings(true);">
+                <span class="slider"></span>
+              </label>
             </div>
-            <input id="setRam" type="range" min="1024" max="16384" step="128" value="4096" oninput="updateRamUI(this.value)" onchange="autoSaveSettings(true)" />
-            <div class="ram-scale-row">
-              <div class="ram-presets" id="ramPresets">
-                <button type="button" class="ram-preset-btn" data-mb="2048" onclick="setRamPreset(2048)">2 ГБ</button>
-                <button type="button" class="ram-preset-btn" data-mb="4096" onclick="setRamPreset(4096)">4 ГБ</button>
-                <button type="button" class="ram-preset-btn" data-mb="6144" onclick="setRamPreset(6144)">6 ГБ</button>
-                <button type="button" class="ram-preset-btn" data-mb="8192" onclick="setRamPreset(8192)">8 ГБ</button>
-                <button type="button" class="ram-preset-btn" data-mb="12288" onclick="setRamPreset(12288)">12 ГБ</button>
-                <button type="button" class="ram-preset-btn" data-mb="16384" onclick="setRamPreset(16384)">16 ГБ</button>
+            <div class="toggle-row" style="margin-bottom:0;">
+              <div>
+                <div style="font-size:13.5px;font-weight:700;">Скрывать лаунчер при запуске игры</div>
+                <div style="font-size:11.5px;color:var(--muted);">Сворачивает окно на время игры и возвращает после выхода</div>
               </div>
-              <span style="font-size:11px;color:var(--muted);">Шаг: 128 МБ</span>
+              <label class="switch">
+                <input type="checkbox" id="setHideOnLaunch" onchange="autoSaveSettings(true);">
+                <span class="slider"></span>
+              </label>
             </div>
+          </div>
+
+          <div class="field">
+            <label>Общая папка данных Minecraft (версии, ассеты, Java)</label>
+            <div class="path-row">
+              <input id="setMcDir" class="input" oninput="autoSaveSettings(false)" onblur="autoSaveSettings(true)" />
+              <button class="btn btn-ghost" onclick="pickMcDir()">Выбрать</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Свой путь к Java <span style="color:var(--muted);font-weight:400;">(пусто — автовыбор)</span></label>
+            <div class="path-row">
+              <input id="setJava" class="input" placeholder="Автоматически" oninput="autoSaveSettings(false)" onblur="autoSaveSettings(true)" />
+              <button type="button" class="btn btn-ghost" onclick="pickGlobalJava()">Выбрать</button>
+            </div>
+          </div>
+
+          <div class="field" id="cfKeyField" style="margin-bottom:0;">
+            <label>CurseForge API Key <span style="color:var(--muted);font-weight:400;">(только для каталога CurseForge)</span></label>
+            <input id="setCfKey" type="password" class="input" placeholder="Ключ с console.curseforge.com" oninput="autoSaveSettings(false)" onblur="autoSaveSettings(true)" />
           </div>
         </div>
 
-        <div class="field">
-          <label>Общая папка данных Minecraft (версии, ассеты, Java)</label>
-          <div class="path-row">
-            <input id="setMcDir" class="input" oninput="autoSaveSettings(false)" onblur="autoSaveSettings(true)" />
-            <button class="btn btn-ghost" onclick="pickMcDir()">Выбрать</button>
+        <!-- Вкладка 3: Интеграции и о лаунчере -->
+        <div id="settingsPane-about" class="settings-pane">
+          <div class="field">
+            <div class="toggle-row" style="margin-bottom:0;">
+              <div>
+                <div style="font-size:13.5px;font-weight:700;">Discord Rich Presence</div>
+                <div style="font-size:11.5px;color:var(--muted);">Отображение статуса лаунчера и запущенной сборки в Discord</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setDiscordRpc" checked onchange="toggleDiscordRpc(this.checked); autoSaveSettings(true);">
+                <span class="slider"></span>
+              </label>
+            </div>
           </div>
-        </div>
 
-        <div class="field">
-          <label>CurseForge API Key <span style="color:var(--muted);font-weight:400;">(только для каталога CurseForge)</span></label>
-          <input id="setCfKey" type="password" class="input" placeholder="Ключ с console.curseforge.com" oninput="autoSaveSettings(false)" onblur="autoSaveSettings(true)" />
-          <div id="embeddedKeyHint" style="display:none;margin-top:7px;font-size:12px;color:var(--accent);font-weight:650;">Встроенный ключ CurseForge активен. Поле можно оставить пустым или указать собственный.</div>
-        </div>
+          <div class="about-card">
+            <div class="about-brand">
+              <img class="about-logo" src="icon.png" alt="GreenPrism" />
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:16px;font-weight:800;letter-spacing:-0.2px;">GreenPrism Launcher</span>
+                  <span class="titlebar-pill" id="aboutVerPill">v1.0.2</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);margin-top:3px;">Rust + Tauri v2 • Modrinth &amp; CurseForge</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-ghost" onclick="openLauncherGitHub()">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              GitHub
+            </button>
+          </div>
 
-        <div class="field">
-          <label>Свой путь к Java <span style="color:var(--muted);font-weight:400;">(пусто — автовыбор)</span></label>
-          <div class="path-row">
-            <input id="setJava" class="input" placeholder="Автоматически" oninput="autoSaveSettings(false)" onblur="autoSaveSettings(true)" />
-            <button type="button" class="btn btn-ghost" onclick="pickGlobalJava()">Выбрать</button>
+          <div class="update-card" id="updateStatusCard">
+            <div class="update-head">
+              <div>
+                <div style="font-size:13.5px;font-weight:750;" id="updateStatusTitle">Обновления лаунчера</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:3px;" id="updateStatusSub">Проверка новых релизов на GitHub выполняется автоматически при запуске</div>
+              </div>
+              <button type="button" class="btn btn-ghost" id="checkUpdateBtn" onclick="checkLauncherUpdates(false)">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                Проверить обновления
+              </button>
+            </div>
+            <div class="update-actions" id="updateActionsRow">
+              <button type="button" class="btn btn-primary" onclick="openUpdateDownload()">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Скачать обновление
+              </button>
+              <button type="button" class="btn btn-ghost" onclick="openUpdateReleasePage()">
+                Открыть релиз
+              </button>
+            </div>
+            <div class="update-notes" id="updateNotesBox"></div>
           </div>
         </div>
       </div>
@@ -3710,14 +3930,14 @@
 
 <script>
   const THEMES = [
-    { id: 'emerald',  name: 'Modrinth Emerald', bg: '#15171c', accent: '#1bd96a' },
-    { id: 'glass',    name: 'Liquid Glass',     bg: '#0c1222', accent: '#38bdf8' },
-    { id: 'amoled',   name: 'AMOLED Black',     bg: '#090a0d', accent: '#1bd96a' },
-    { id: 'obsidian', name: 'Obsidian Purple',  bg: '#141120', accent: '#a855f7' },
-    { id: 'prism',    name: 'Prism Cyan',       bg: '#101725', accent: '#22d3ee' },
-    { id: 'crimson',  name: 'Crimson Ember',    bg: '#1a1317', accent: '#f43f5e' },
-    { id: 'amber',    name: 'Sunset Amber',     bg: '#18130e', accent: '#f59e0b' },
-    { id: 'sakura',   name: 'Sakura Rose',      bg: '#18121c', accent: '#f472b6' },
+    { id: 'emerald',  name: 'Modrinth Emerald', bg: '#15171c', card: '#242830', accent: '#1bd96a' },
+    { id: 'glass',    name: 'Liquid Glass',     bg: '#0c1222', card: 'rgba(255,255,255,0.08)', accent: '#38bdf8', isGlass: true },
+    { id: 'amoled',   name: 'AMOLED Black',     bg: '#050608', card: '#14161c', accent: '#1bd96a' },
+    { id: 'obsidian', name: 'Obsidian Purple',  bg: '#141120', card: '#241f35', accent: '#a855f7' },
+    { id: 'prism',    name: 'Prism Cyan',       bg: '#101725', card: '#1d283d', accent: '#22d3ee' },
+    { id: 'crimson',  name: 'Crimson Ember',    bg: '#1a1317', card: '#2d2127', accent: '#f43f5e' },
+    { id: 'amber',    name: 'Sunset Amber',     bg: '#18130e', card: '#2b231a', accent: '#f59e0b' },
+    { id: 'sakura',   name: 'Sakura Rose',      bg: '#18121c', card: '#291f31', accent: '#f472b6' },
   ];
 
   const ICONS = {
@@ -4020,17 +4240,28 @@
     const grid = document.getElementById('themeGrid');
     if (!grid) return;
     grid.innerHTML = THEMES.map(t => {
-      const isGlass = t.id === 'glass';
-      const swatchStyle = isGlass
-        ? `background: linear-gradient(135deg, rgba(56,189,248,0.28) 0%, rgba(15,23,42,0.85) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.25); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);`
+      const previewStyle = t.isGlass
+        ? `background: radial-gradient(circle at 22% 20%, rgba(56,189,248,0.28), transparent 62%), radial-gradient(circle at 82% 85%, rgba(125,211,252,0.16), transparent 60%), ${t.bg};`
         : `background: ${t.bg};`;
-      const dotStyle = isGlass
-        ? `background: #38bdf8; box-shadow: 0 0 12px rgba(56,189,248,0.9), 0 0 4px #ffffff;`
-        : `background: ${t.accent}; box-shadow: 0 0 10px ${t.accent};`;
+      const miniUiStyle = t.isGlass
+        ? `background: ${t.card}; border-color: rgba(125,211,252,0.22); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22);`
+        : `background: ${t.card};`;
+      const icoStyle = `background: ${hexToRgba(t.accent, 0.24)}; border: 1px solid ${hexToRgba(t.accent, 0.55)};`;
       return `
-        <button type="button" class="theme-card ${t.id === activeTheme ? 'active' : ''} ${isGlass ? 'theme-card-glass' : ''}" onclick="selectTheme('${t.id}')">
-          <div class="theme-swatch" style="${swatchStyle}"><span style="${dotStyle}"></span></div>
-          <div class="theme-name">${t.name}</div>
+        <button type="button" class="theme-card ${t.id === activeTheme ? 'active' : ''}" onclick="selectTheme('${t.id}')">
+          <div class="theme-preview" style="${previewStyle}">
+            <div class="theme-mini-ui" style="${miniUiStyle}">
+              <div class="theme-mini-ico" style="${icoStyle}"></div>
+              <div class="theme-mini-lines">
+                <span class="theme-mini-l1"></span>
+                <span class="theme-mini-l2"></span>
+              </div>
+            </div>
+          </div>
+          <div class="theme-footer">
+            <span class="theme-radio"></span>
+            <span class="theme-name">${t.name}</span>
+          </div>
         </button>
       `;
     }).join('');
@@ -4043,7 +4274,6 @@
     renderAll();
     state = await window.pywebview.api.set_theme(themeId, glow);
     renderAll();
-    showToast('Тема применена');
   }
 
   async function previewGlowToggle(enabled) {
@@ -4168,12 +4398,36 @@
 
   window.showToast = function(msg, type = 'ok') {
     const box = document.getElementById('toasts');
-    const el = document.createElement('div');
-    el.className = 'toast ' + (type === 'error' ? 'error' : type === 'warn' ? 'warn' : '');
-    el.textContent = msg;
-    box.appendChild(el);
-    setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(6px)'; el.style.transition = '0.2s'; }, 3200);
-    setTimeout(() => el.remove(), 3500);
+    const text = String(msg ?? '');
+    const cls = 'toast ' + (type === 'error' ? 'error' : type === 'warn' ? 'warn' : '');
+    let el = Array.from(box.children).find(c => c.dataset.msg === text);
+    if (el) {
+      clearTimeout(el._fadeTimer);
+      clearTimeout(el._rmTimer);
+      el.className = cls;
+      el.style.transition = '';
+      el.style.opacity = '1';
+      el.style.transform = '';
+      box.appendChild(el);
+    } else {
+      el = document.createElement('div');
+      el.className = cls;
+      el.dataset.msg = text;
+      el.textContent = text;
+      box.appendChild(el);
+      while (box.children.length > 2) {
+        const oldest = box.firstElementChild;
+        clearTimeout(oldest._fadeTimer);
+        clearTimeout(oldest._rmTimer);
+        oldest.remove();
+      }
+    }
+    el._fadeTimer = setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(6px)';
+      el.style.transition = '0.2s';
+    }, 2400);
+    el._rmTimer = setTimeout(() => el.remove(), 2700);
   };
 
   let tbBusyActive = false;
@@ -4432,17 +4686,15 @@
     initAllCustomSelects();
     refreshCreatePicker();
     state = await window.pywebview.api.get_state();
-    // Скрываем кастомный тайтлбар, если пользователь выключил безрамочное окно
-    if (!state.frameless) {
-      document.body.classList.add('has-frame');
-      document.getElementById('customTitlebar').style.display = 'none';
-      document.getElementById('ambientLayer').style.top = '0px';
-    }
     if (state.theme === 'nord' || state.theme === 'gold') {
       state.theme = 'emerald';
       window.pywebview.api.set_theme('emerald', state.ambient_glow);
     }
     applyTheme(state.theme, state.ambient_glow);
+    if (state.launcher_version) {
+      const aboutVer = document.getElementById('aboutVerPill');
+      if (aboutVer) aboutVer.textContent = 'v' + state.launcher_version;
+    }
     renderAll();
     requestAnimationFrame(() => {
       moveNavIndicator('library');
@@ -4454,6 +4706,8 @@
     if (state.sidebar_collapsed) {
       document.body.classList.add('sidebar-hidden');
     }
+
+    setTimeout(() => { checkLauncherUpdates(true); }, 2200);
 
     const mainEl = document.getElementById('mainScroll');
     const scrollTopBtn = document.getElementById('scrollTopBtn');
@@ -4605,16 +4859,14 @@
 
     const glowEl = document.getElementById('setAmbientGlow');
     if (glowEl && document.activeElement !== glowEl) glowEl.checked = Boolean(state.ambient_glow);
-    const framelessEl = document.getElementById('setFrameless');
-    if (framelessEl && document.activeElement !== framelessEl) framelessEl.checked = Boolean(state.frameless);
     const autoDepsEl = document.getElementById('setAutoDeps');
     if (autoDepsEl && document.activeElement !== autoDepsEl) autoDepsEl.checked = state.auto_install_deps !== false;
     const hideEl = document.getElementById('setHideOnLaunch');
     if (hideEl && document.activeElement !== hideEl) hideEl.checked = Boolean(state.hide_on_launch);
     const rpcEl = document.getElementById('setDiscordRpc');
     if (rpcEl && document.activeElement !== rpcEl) rpcEl.checked = state.discord_rpc !== false;
-    document.getElementById('embeddedKeyHint').style.display = state.has_embedded_cf_key ? 'block' : 'none';
-    document.getElementById('cachedCount').textContent = state.cached_versions_count || 0;
+    const cfField = document.getElementById('cfKeyField');
+    if (cfField) cfField.style.display = state.has_embedded_cf_key ? 'none' : 'block';
     document.getElementById('stopGameBtn').style.display = state.running_inst_id ? 'inline-flex' : 'none';
 
     applyCustomBackground(state.custom_bg_uri, state.custom_bg_dim, state.custom_bg_blur);
@@ -4756,7 +5008,6 @@
     } else {
       setAmbient(null);
       document.getElementById('view-' + name).classList.add('active');
-      if (name === 'settings') document.getElementById('cachedCount').textContent = state.cached_versions_count || 0;
     }
     if (!_fromHistory) {
       _pushNavHistory({
@@ -6193,6 +6444,137 @@
   let editSelectedLoader = 'Vanilla';
   let editLoaderFetchSeq = 0;
 
+  function setSettingsTab(tabKey) {
+    document.querySelectorAll('#settingsTabs .settings-tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.stab === tabKey);
+    });
+    document.querySelectorAll('#view-settings .settings-pane').forEach(pane => {
+      pane.classList.toggle('active', pane.id === `settingsPane-${tabKey}`);
+    });
+  }
+
+  let launcherUpdateInfo = null;
+  let updateCheckBusy = false;
+
+  function renderLauncherUpdateUI(res, isChecking = false) {
+    const pill = document.getElementById('tbUpdatePill');
+    const pillText = document.getElementById('tbUpdateText');
+    const dot = document.getElementById('settingsUpdateDot');
+    const card = document.getElementById('updateStatusCard');
+    const title = document.getElementById('updateStatusTitle');
+    const sub = document.getElementById('updateStatusSub');
+    const actions = document.getElementById('updateActionsRow');
+    const notesBox = document.getElementById('updateNotesBox');
+    const checkBtn = document.getElementById('checkUpdateBtn');
+
+    if (checkBtn) {
+      checkBtn.disabled = isChecking;
+      checkBtn.style.opacity = isChecking ? '0.65' : '1';
+    }
+
+    if (isChecking) {
+      if (title) title.textContent = 'Проверка обновлений…';
+      if (sub) sub.textContent = 'Запрос к последнему релизу на GitHub';
+      return;
+    }
+
+    if (!res || !res.ok) {
+      if (pill) pill.style.display = 'none';
+      if (dot) dot.style.display = 'none';
+      if (card) card.classList.remove('has-update');
+      if (actions) actions.style.display = 'none';
+      if (notesBox) notesBox.style.display = 'none';
+      if (title) title.textContent = 'Не удалось проверить обновления';
+      if (sub) sub.textContent = (res && res.error) ? res.error : 'Проверьте подключение к интернету и попробуйте позже';
+      return;
+    }
+
+    if (res.has_update) {
+      const latest = res.latest_version || '';
+      const cur = res.current_version || '1.0.2';
+      if (pill) pill.style.display = 'inline-flex';
+      if (pillText) pillText.textContent = `↑ v${latest}`;
+      if (dot) dot.style.display = 'inline-block';
+      if (card) card.classList.add('has-update');
+      if (title) title.textContent = `Доступно обновление: v${latest}`;
+      const pubDate = res.published_at ? String(res.published_at).slice(0, 10) : '';
+      if (sub) sub.textContent = `Текущая версия: v${cur}${pubDate ? ` • Релиз от ${pubDate}` : ''}`;
+      if (actions) actions.style.display = 'flex';
+      if (notesBox) {
+        if (res.notes) {
+          notesBox.textContent = res.notes;
+          notesBox.style.display = 'block';
+        } else {
+          notesBox.style.display = 'none';
+        }
+      }
+      return;
+    }
+
+    if (pill) pill.style.display = 'none';
+    if (dot) dot.style.display = 'none';
+    if (card) card.classList.remove('has-update');
+    if (actions) actions.style.display = 'none';
+    if (notesBox) notesBox.style.display = 'none';
+    const cur = res.current_version || '1.0.2';
+    if (title) title.textContent = `Установлена актуальная версия (v${cur})`;
+    if (sub) sub.textContent = 'Новых релизов на GitHub пока нет';
+  }
+
+  async function checkLauncherUpdates(silent = false) {
+    if (updateCheckBusy || !window.pywebview || !window.pywebview.api || !window.pywebview.api.check_launcher_update) return;
+    updateCheckBusy = true;
+    renderLauncherUpdateUI(launcherUpdateInfo, true);
+    try {
+      const res = await window.pywebview.api.check_launcher_update();
+      launcherUpdateInfo = res;
+      renderLauncherUpdateUI(res, false);
+      if (!silent) {
+        if (!res || !res.ok) {
+          showToast('Не удалось проверить обновления', 'warn');
+        } else if (res.has_update) {
+          showToast(`Доступна новая версия v${res.latest_version}`);
+        } else {
+          showToast('У вас последняя версия лаунчера');
+        }
+      }
+    } catch (_e) {
+      const errRes = { ok: false, has_update: false, error: 'Ошибка соединения при проверке обновлений' };
+      launcherUpdateInfo = errRes;
+      renderLauncherUpdateUI(errRes, false);
+      if (!silent) showToast('Не удалось проверить обновления', 'warn');
+    } finally {
+      updateCheckBusy = false;
+    }
+  }
+
+  function openUpdateFromTitlebar() {
+    switchView('settings');
+    setSettingsTab('about');
+  }
+
+  function openUpdateDownload() {
+    const url = (launcherUpdateInfo && (launcherUpdateInfo.download_url || launcherUpdateInfo.release_url))
+      || 'https://github.com/d0nhay/GreenPrism/releases/latest';
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) {
+      window.pywebview.api.open_url(url);
+    }
+  }
+
+  function openUpdateReleasePage() {
+    const url = (launcherUpdateInfo && launcherUpdateInfo.release_url)
+      || 'https://github.com/d0nhay/GreenPrism/releases/latest';
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) {
+      window.pywebview.api.open_url(url);
+    }
+  }
+
+  function openLauncherGitHub() {
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) {
+      window.pywebview.api.open_url('https://github.com/d0nhay/GreenPrism');
+    }
+  }
+
   function setEditModalTab(tab) {
     document.querySelectorAll('#editModalTabs .modal-tab-btn').forEach(b =>
       b.classList.toggle('active', b.dataset.etab === tab)
@@ -6484,6 +6866,8 @@
   // ---- Settings ----
   let settingsSaveTimeout = null;
   let settingsBadgeTimeout = null;
+  let settingsSaveInFlight = false;
+  let settingsSavePending = false;
 
   function showSettingsSavedBadge() {
     const badge = document.getElementById('settingsSavedBadge');
@@ -6517,30 +6901,44 @@
 
   async function _doSaveSettings() {
     if (!window.pywebview || !window.pywebview.api || !window.pywebview.api.save_settings) return;
+    if (settingsSaveInFlight) {
+      settingsSavePending = true;
+      return;
+    }
+    settingsSaveInFlight = true;
     try {
-      const theme = document.documentElement.getAttribute('data-theme') || 'emerald';
-      const glow = document.getElementById('setAmbientGlow').checked;
-      const frameless = document.getElementById('setFrameless').checked;
-      const autoDeps = document.getElementById('setAutoDeps').checked;
-      const hideOnLaunch = document.getElementById('setHideOnLaunch').checked;
-      const discordRpc = document.getElementById('setDiscordRpc') ? document.getElementById('setDiscordRpc').checked : true;
-      state = await window.pywebview.api.save_settings(
-        document.getElementById('setNick').value,
-        document.getElementById('setRam').value,
-        document.getElementById('setCfKey').value,
-        document.getElementById('setJava').value,
-        document.getElementById('setMcDir').value,
-        theme,
-        glow,
-        frameless,
-        autoDeps,
-        hideOnLaunch,
-        discordRpc
-      );
-      renderAll();
-      showSettingsSavedBadge();
+      do {
+        settingsSavePending = false;
+        const theme = document.documentElement.getAttribute('data-theme') || 'emerald';
+        const glow = document.getElementById('setAmbientGlow').checked;
+        const frameless = true;
+        const autoDeps = document.getElementById('setAutoDeps').checked;
+        const hideOnLaunch = document.getElementById('setHideOnLaunch').checked;
+        const discordRpc = document.getElementById('setDiscordRpc') ? document.getElementById('setDiscordRpc').checked : true;
+        const cfKeyVal = document.getElementById('setCfKey') ? document.getElementById('setCfKey').value : '';
+        const newState = await window.pywebview.api.save_settings(
+          document.getElementById('setNick').value,
+          document.getElementById('setRam').value,
+          cfKeyVal,
+          document.getElementById('setJava').value,
+          document.getElementById('setMcDir').value,
+          theme,
+          glow,
+          frameless,
+          autoDeps,
+          hideOnLaunch,
+          discordRpc
+        );
+        if (!settingsSavePending) {
+          state = newState;
+          renderAll();
+          showSettingsSavedBadge();
+        }
+      } while (settingsSavePending);
     } catch (e) {
       console.error('Settings save error:', e);
+    } finally {
+      settingsSaveInFlight = false;
     }
   }
 

@@ -1077,3 +1077,118 @@ pub async fn change_instance_loader(
         }
     }
 }
+
+pub async fn check_launcher_update(state: &AppState) -> Value {
+    let current = env!("CARGO_PKG_VERSION");
+    let url = "https://api.github.com/repos/d0nhay/GreenPrism/releases/latest";
+
+    let resp = match state
+        .http
+        .get(url)
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", crate::state::USER_AGENT)
+        .timeout(std::time::Duration::from_secs(8))
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "has_update": false,
+                "current_version": current,
+                "error": format!("Не удалось подключиться к GitHub: {}", e)
+            });
+        }
+    };
+
+    if !resp.status().is_success() {
+        return json!({
+            "ok": false,
+            "has_update": false,
+            "current_version": current,
+            "error": format!("GitHub вернул ошибку HTTP {}", resp.status().as_u16())
+        });
+    }
+
+    let data: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "has_update": false,
+                "current_version": current,
+                "error": format!("Не удалось разобрать ответ GitHub: {}", e)
+            });
+        }
+    };
+
+    let raw_tag = data
+        .get("tag_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    let latest = raw_tag.trim_start_matches(|c| c == 'v' || c == 'V').trim();
+
+    let release_url = data
+        .get("html_url")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("https://github.com/d0nhay/GreenPrism/releases/latest")
+        .to_string();
+
+    let published_at = data
+        .get("published_at")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let raw_body = data
+        .get("body")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    let notes: String = if raw_body.chars().count() > 1200 {
+        let mut s: String = raw_body.chars().take(1200).collect();
+        s.push('…');
+        s
+    } else {
+        raw_body.to_string()
+    };
+
+    let download_url = data
+        .get("assets")
+        .and_then(|v| v.as_array())
+        .and_then(|arr| {
+            arr.iter().find_map(|a| {
+                let name = a
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_lowercase();
+                if name.ends_with(".exe") {
+                    a.get("browser_download_url")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.trim().is_empty())
+                        .map(|s| s.to_string())
+                } else {
+                    None
+                }
+            })
+        })
+        .unwrap_or_else(|| release_url.clone());
+
+    let has_update = !latest.is_empty()
+        && crate::utils::parse_ver_tuple(latest) > crate::utils::parse_ver_tuple(current);
+
+    json!({
+        "ok": true,
+        "has_update": has_update,
+        "current_version": current,
+        "latest_version": latest,
+        "release_url": release_url,
+        "download_url": download_url,
+        "notes": notes,
+        "published_at": published_at
+    })
+}

@@ -1,6 +1,6 @@
 [package]
 name = "greenprism"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2021"
 description = "GreenPrism Minecraft Launcher (Rust + Tauri v2)"
 
@@ -38,7 +38,6 @@ discord-rich-presence = "0.2"
 walkdir = "2"
 urlencoding = "2"
 toml = "0.8"
-tempfile = "3"
 which = "7"
 rayon = "1"
 

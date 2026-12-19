@@ -605,7 +605,7 @@ async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool
             natives_dir.to_string_lossy().to_string(),
         );
         vars.insert("launcher_name".to_string(), "GreenPrism".to_string());
-        vars.insert("launcher_version".to_string(), "1.0.1".to_string());
+        vars.insert("launcher_version".to_string(), env!("CARGO_PKG_VERSION").to_string());
         vars.insert("classpath".to_string(), classpath.clone());
         vars.insert(
             "classpath_separator".to_string(),

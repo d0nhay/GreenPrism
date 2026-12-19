@@ -117,6 +117,7 @@ async fn api_dispatch(
             });
             json!(true)
         }
+        "check_launcher_update" => instances::check_launcher_update(&st).await,
 
         // Window Controls
         "win_show" => window_ops::win_show(&app),
@@ -412,20 +413,6 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
             *setup_state.app_handle.write().unwrap() = Some(handle.clone());
-
-            // Apply frameless setting from config
-            let frameless = setup_state
-                .config
-                .read()
-                .unwrap()
-                .get("frameless")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(true);
-            if let Some(win) = app.get_webview_window("main") {
-                if !frameless {
-                    let _ = win.set_decorations(true);
-                }
-            }
 
             // Refresh versions cache in background if stale or empty
             let now = SystemTime::now()

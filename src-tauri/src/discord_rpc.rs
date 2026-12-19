@@ -6,6 +6,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub const DISCORD_CLIENT_ID: &str = "1573850750784774144";
 pub const DISCORD_LARGE_IMAGE: &str = "greenprism_logo";
 
+const RECONNECT_BACKOFF: Duration = Duration::from_secs(12);
+const TOGGLE_DEBOUNCE: Duration = Duration::from_millis(450);
+const POLL_INTERVAL: Duration = Duration::from_secs(2);
+
 enum RpcCommand {
     SetEnabled(bool),
     SetMenu,
@@ -15,6 +19,7 @@ enum RpcCommand {
         version: String,
         start_ts: i64,
     },
+    #[allow(dead_code)]
     Clear,
     Close,
 }
@@ -55,6 +60,7 @@ impl DiscordRpcManager {
         });
     }
 
+    #[allow(dead_code)]
     pub fn clear(&self) {
         let _ = self.tx.send(RpcCommand::Clear);
     }
@@ -64,7 +70,7 @@ impl DiscordRpcManager {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 enum DesiredActivity {
     None,
     Menu,
@@ -75,6 +81,55 @@ enum DesiredActivity {
     },
 }
 
+fn close_client(client: &mut Option<DiscordIpcClient>, applied: &mut Option<DesiredActivity>) {
+    if let Some(mut c) = client.take() {
+        let _ = c.clear_activity();
+        let _ = c.close();
+    }
+    *applied = None;
+}
+
+fn connect_client() -> Option<DiscordIpcClient> {
+    let mut c = DiscordIpcClient::new(DISCORD_CLIENT_ID).ok()?;
+    if c.connect().is_ok() {
+        Some(c)
+    } else {
+        None
+    }
+}
+
+fn apply_activity(c: &mut DiscordIpcClient, desired: &DesiredActivity) -> bool {
+    match desired {
+        DesiredActivity::None => c.clear_activity().is_ok(),
+        DesiredActivity::Menu => {
+            let assets = activity::Assets::new()
+                .large_image(DISCORD_LARGE_IMAGE)
+                .large_text("GreenPrism Launcher");
+            let act = activity::Activity::new()
+                .details("В меню лаунчера")
+                .state("GreenPrism")
+                .assets(assets);
+            c.set_activity(act).is_ok()
+        }
+        DesiredActivity::Playing {
+            details,
+            state,
+            start_ts,
+        } => {
+            let assets = activity::Assets::new()
+                .large_image(DISCORD_LARGE_IMAGE)
+                .large_text("GreenPrism Launcher");
+            let ts = activity::Timestamps::new().start(*start_ts);
+            let act = activity::Activity::new()
+                .details(details)
+                .state(state)
+                .assets(assets)
+                .timestamps(ts);
+            c.set_activity(act).is_ok()
+        }
+    }
+}
+
 fn worker_loop(rx: Receiver<RpcCommand>, initial_enabled: bool) {
     let mut enabled = initial_enabled;
     let mut desired = if enabled {
@@ -83,106 +138,111 @@ fn worker_loop(rx: Receiver<RpcCommand>, initial_enabled: bool) {
         DesiredActivity::None
     };
     let mut client: Option<DiscordIpcClient> = None;
-    let mut dirty = enabled;
-    let mut last_connect_attempt = Instant::now() - Duration::from_secs(60);
+    let mut applied: Option<DesiredActivity> = None;
+    let mut last_failed_connect: Option<Instant> = None;
+    let mut toggle_settle_at: Option<Instant> = None;
 
     loop {
-        match rx.recv_timeout(Duration::from_secs(2)) {
+        let wait_dur = match toggle_settle_at {
+            Some(deadline) => deadline
+                .saturating_duration_since(Instant::now())
+                .min(POLL_INTERVAL),
+            None => POLL_INTERVAL,
+        };
+
+        match rx.recv_timeout(wait_dur) {
             Ok(cmd) => {
-                process_cmd(cmd, &mut enabled, &mut desired, &mut dirty, &mut client);
-                if matches!(desired, DesiredActivity::None) && !enabled {
-                    // Drain any queued commands right away
+                if process_cmd(
+                    cmd,
+                    &mut enabled,
+                    &mut desired,
+                    &mut last_failed_connect,
+                    &mut toggle_settle_at,
+                ) {
+                    close_client(&mut client, &mut applied);
+                    return;
                 }
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => {
-                if let Some(mut c) = client.take() {
-                    let _ = c.close();
-                }
+                close_client(&mut client, &mut applied);
                 return;
             }
         }
 
         loop {
             match rx.try_recv() {
-                Ok(RpcCommand::Close) => {
-                    if let Some(mut c) = client.take() {
-                        let _ = c.clear_activity();
-                        let _ = c.close();
-                    }
-                    return;
-                }
                 Ok(cmd) => {
-                    process_cmd(cmd, &mut enabled, &mut desired, &mut dirty, &mut client);
+                    if process_cmd(
+                        cmd,
+                        &mut enabled,
+                        &mut desired,
+                        &mut last_failed_connect,
+                        &mut toggle_settle_at,
+                    ) {
+                        close_client(&mut client, &mut applied);
+                        return;
+                    }
                 }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
-                    if let Some(mut c) = client.take() {
-                        let _ = c.close();
-                    }
+                    close_client(&mut client, &mut applied);
                     return;
                 }
             }
         }
 
-        if !enabled {
-            if let Some(mut c) = client.take() {
-                let _ = c.clear_activity();
-                let _ = c.close();
+        if let Some(deadline) = toggle_settle_at {
+            if Instant::now() < deadline {
+                continue;
             }
-            dirty = false;
+            toggle_settle_at = None;
+        }
+
+        if !enabled {
+            close_client(&mut client, &mut applied);
+            last_failed_connect = None;
             continue;
         }
 
         if client.is_none() {
-            if last_connect_attempt.elapsed() < Duration::from_secs(12) {
+            if last_failed_connect.is_some_and(|t| t.elapsed() < RECONNECT_BACKOFF) {
                 continue;
             }
-            last_connect_attempt = Instant::now();
-            if let Ok(mut c) = DiscordIpcClient::new(DISCORD_CLIENT_ID) {
-                if c.connect().is_ok() {
+            match connect_client() {
+                Some(c) => {
                     client = Some(c);
-                    dirty = true;
+                    applied = None;
+                    last_failed_connect = None;
+                }
+                None => {
+                    last_failed_connect = Some(Instant::now());
+                    continue;
                 }
             }
         }
 
-        if dirty {
+        if applied.as_ref() != Some(&desired) {
             if let Some(c) = client.as_mut() {
-                let ok = match &desired {
-                    DesiredActivity::None => c.clear_activity().is_ok(),
-                    DesiredActivity::Menu => {
-                        let assets = activity::Assets::new()
-                            .large_image(DISCORD_LARGE_IMAGE)
-                            .large_text("GreenPrism Launcher");
-                        let act = activity::Activity::new()
-                            .details("В меню лаунчера")
-                            .state("GreenPrism")
-                            .assets(assets);
-                        c.set_activity(act).is_ok()
-                    }
-                    DesiredActivity::Playing {
-                        details,
-                        state,
-                        start_ts,
-                    } => {
-                        let assets = activity::Assets::new()
-                            .large_image(DISCORD_LARGE_IMAGE)
-                            .large_text("GreenPrism Launcher");
-                        let ts = activity::Timestamps::new().start(*start_ts);
-                        let act = activity::Activity::new()
-                            .details(details)
-                            .state(state)
-                            .assets(assets)
-                            .timestamps(ts);
-                        c.set_activity(act).is_ok()
-                    }
-                };
-                if ok {
-                    dirty = false;
+                if apply_activity(c, &desired) {
+                    applied = Some(desired.clone());
                 } else {
                     if let Some(mut broken) = client.take() {
                         let _ = broken.close();
+                    }
+                    applied = None;
+
+                    if let Some(mut new_c) = connect_client() {
+                        if apply_activity(&mut new_c, &desired) {
+                            client = Some(new_c);
+                            applied = Some(desired.clone());
+                            last_failed_connect = None;
+                        } else {
+                            let _ = new_c.close();
+                            last_failed_connect = Some(Instant::now());
+                        }
+                    } else {
+                        last_failed_connect = Some(Instant::now());
                     }
                 }
             }
@@ -194,28 +254,27 @@ fn process_cmd(
     cmd: RpcCommand,
     enabled: &mut bool,
     desired: &mut DesiredActivity,
-    dirty: &mut bool,
-    client: &mut Option<DiscordIpcClient>,
-) {
+    last_failed_connect: &mut Option<Instant>,
+    toggle_settle_at: &mut Option<Instant>,
+) -> bool {
     match cmd {
         RpcCommand::SetEnabled(en) => {
+            if en == *enabled {
+                return false;
+            }
             *enabled = en;
-            if !en {
-                if let Some(mut c) = client.take() {
-                    let _ = c.clear_activity();
-                    let _ = c.close();
-                }
-                *dirty = false;
-            } else {
+            if en {
                 if matches!(desired, DesiredActivity::None) {
                     *desired = DesiredActivity::Menu;
                 }
-                *dirty = true;
+                *last_failed_connect = None;
             }
+            *toggle_settle_at = Some(Instant::now() + TOGGLE_DEBOUNCE);
+            false
         }
         RpcCommand::SetMenu => {
             *desired = DesiredActivity::Menu;
-            *dirty = true;
+            false
         }
         RpcCommand::SetPlaying {
             name,
@@ -230,22 +289,20 @@ fn process_cmd(
             };
             *desired = DesiredActivity::Playing {
                 details: format!("Играет: {}", clean_name),
-                state: format!("{} {}", loader.trim(), version.trim()).trim().to_string(),
+                state: format!("{} {}", loader.trim(), version.trim())
+                    .trim()
+                    .to_string(),
                 start_ts,
             };
-            *dirty = true;
+            false
         }
         RpcCommand::Clear => {
             *desired = DesiredActivity::None;
-            *dirty = true;
+            false
         }
         RpcCommand::Close => {
-            if let Some(mut c) = client.take() {
-                let _ = c.clear_activity();
-                let _ = c.close();
-            }
             *enabled = false;
-            *dirty = false;
+            true
         }
     }
 }

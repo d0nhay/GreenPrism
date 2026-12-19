@@ -15,7 +15,7 @@ mod embedded_cf {
     include!(concat!(env!("OUT_DIR"), "/embedded_cf.rs"));
 }
 
-pub const USER_AGENT: &str = "GreenPrismLauncher/1.0.1 (rust-tauri)";
+pub const USER_AGENT: &str = "GreenPrismLauncher/1.0.2 (rust-tauri)";
 pub const VERSIONS_CACHE_TTL: f64 = 6.0 * 3600.0;
 
 pub fn content_folder(content_type: &str) -> &'static str {
@@ -487,6 +487,7 @@ impl AppState {
             "custom_bg_dim": cfg.get("custom_bg_dim").and_then(|v| v.as_i64()).unwrap_or(55),
             "custom_bg_blur": cfg.get("custom_bg_blur").and_then(|v| v.as_i64()).unwrap_or(4),
             "cached_versions_count": installed_ids.len(),
+            "launcher_version": env!("CARGO_PKG_VERSION"),
             "running_inst_id": running_id,
             "boot_ms": self.boot_instant.elapsed().as_millis() as u64,
             "instances": instances_out,
