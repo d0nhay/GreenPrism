@@ -1108,26 +1108,66 @@ pub async fn change_instance_loader(
     }
 }
 
+fn format_reqwest_error(err: &reqwest::Error) -> String {
+    use std::error::Error as _;
+    let mut parts = Vec::new();
+    let top = err.to_string();
+    if !top.is_empty() {
+        parts.push(top);
+    }
+    let mut cur = err.source();
+    while let Some(src) = cur {
+        let msg = src.to_string();
+        if !msg.is_empty() && !parts.iter().any(|p| p == &msg) {
+            parts.push(msg);
+        }
+        cur = src.source();
+    }
+    parts.join(" → ")
+}
+
+async fn github_get_with_fallback(
+    state: &AppState,
+    url: &str,
+    accept_github_json: bool,
+    timeout: Duration,
+) -> Result<reqwest::Response, reqwest::Error> {
+    let mut req = state
+        .http
+        .get(url)
+        .header("User-Agent", crate::state::USER_AGENT)
+        .timeout(timeout);
+    if accept_github_json {
+        req = req.header("Accept", "application/vnd.github+json");
+    }
+    match req.send().await {
+        Ok(r) => Ok(r),
+        Err(_first_err) => {
+            let mut direct_req = state
+                .http_direct
+                .get(url)
+                .header("User-Agent", crate::state::USER_AGENT)
+                .timeout(timeout);
+            if accept_github_json {
+                direct_req = direct_req.header("Accept", "application/vnd.github+json");
+            }
+            direct_req.send().await
+        }
+    }
+}
+
 pub async fn check_launcher_update(state: &AppState) -> Value {
     let current = env!("CARGO_PKG_VERSION");
     let url = "https://api.github.com/repos/d0nhay/GreenPrism/releases/latest";
 
-    let resp = match state
-        .http
-        .get(url)
-        .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", crate::state::USER_AGENT)
-        .timeout(std::time::Duration::from_secs(8))
-        .send()
-        .await
-    {
+    let resp = match github_get_with_fallback(state, url, true, Duration::from_secs(12)).await {
         Ok(r) => r,
         Err(e) => {
             return json!({
                 "ok": false,
                 "has_update": false,
                 "current_version": current,
-                "error": format!("Не удалось подключиться к GitHub: {}", e)
+                "error": format!("Не удалось подключиться к GitHub: {}", format_reqwest_error(&e))
             });
         }
     };
@@ -1277,21 +1317,20 @@ pub async fn install_launcher_update(app: AppHandle, state: Arc<AppState>) -> Va
     let current = env!("CARGO_PKG_VERSION");
     state.set_status("Поиск последнего релиза на GitHub...", Some(0.03), Some(true));
 
-    let resp = match state
-        .http
-        .get("https://api.github.com/repos/d0nhay/GreenPrism/releases/latest")
-        .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", crate::state::USER_AGENT)
-        .timeout(Duration::from_secs(10))
-        .send()
-        .await
+    let resp = match github_get_with_fallback(
+        &state,
+        "https://api.github.com/repos/d0nhay/GreenPrism/releases/latest",
+        true,
+        Duration::from_secs(12),
+    )
+    .await
     {
         Ok(r) => r,
         Err(e) => {
             state.set_status("Готов к запуску", Some(0.0), Some(false));
             return json!({
                 "ok": false,
-                "error": format!("Не удалось подключиться к GitHub: {}", e)
+                "error": format!("Не удалось подключиться к GitHub: {}", format_reqwest_error(&e))
             });
         }
     };
@@ -1403,13 +1442,13 @@ pub async fn install_launcher_update(app: AppHandle, state: Arc<AppState>) -> Va
         }
     };
 
-    let dl_resp = match state
-        .http
-        .get(&download_url)
-        .header("User-Agent", crate::state::USER_AGENT)
-        .timeout(Duration::from_secs(180))
-        .send()
-        .await
+    let dl_resp = match github_get_with_fallback(
+        &state,
+        &download_url,
+        false,
+        Duration::from_secs(180),
+    )
+    .await
     {
         Ok(r) if r.status().is_success() => r,
         Ok(r) => {
@@ -1427,7 +1466,7 @@ pub async fn install_launcher_update(app: AppHandle, state: Arc<AppState>) -> Va
             state.set_status("Готов к запуску", Some(0.0), Some(false));
             return json!({
                 "ok": false,
-                "error": format!("Ошибка загрузки обновления: {}", e)
+                "error": format!("Ошибка загрузки обновления: {}", format_reqwest_error(&e))
             });
         }
     };
@@ -1515,13 +1554,8 @@ pub async fn install_launcher_update(app: AppHandle, state: Arc<AppState>) -> Va
     let actual_sha = hex::encode(hasher.finalize());
     if let Some(sum_url) = sha256_url {
         state.set_status("Проверка контрольной суммы SHA-256...", Some(0.92), Some(true));
-        if let Ok(sum_resp) = state
-            .http
-            .get(&sum_url)
-            .header("User-Agent", crate::state::USER_AGENT)
-            .timeout(Duration::from_secs(10))
-            .send()
-            .await
+        if let Ok(sum_resp) =
+            github_get_with_fallback(&state, &sum_url, false, Duration::from_secs(12)).await
         {
             if sum_resp.status().is_success() {
                 if let Ok(text) = sum_resp.text().await {

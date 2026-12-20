@@ -2869,7 +2869,7 @@
     <div class="tb-brand-collapsed">
       <img src="icon.png" alt="" />
       <span class="tb-brand-name">GreenPrism</span>
-      <span class="titlebar-pill">v1.0.4</span>
+      <span class="titlebar-pill">v1.0.5</span>
     </div>
 
     <div class="tb-nav-group">
@@ -2939,7 +2939,7 @@
       <div>
         <div style="display:flex;align-items:center;gap:7px;">
           <div class="brand-title">GreenPrism</div>
-          <span class="titlebar-pill">v1.0.4</span>
+          <span class="titlebar-pill">v1.0.5</span>
         </div>
         <div class="brand-sub">Modrinth + CurseForge</div>
       </div>
@@ -3467,7 +3467,7 @@
               <div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <span style="font-size:16px;font-weight:800;letter-spacing:-0.2px;">GreenPrism Launcher</span>
-                  <span class="titlebar-pill" id="aboutVerPill">v1.0.4</span>
+                  <span class="titlebar-pill" id="aboutVerPill">v1.0.5</span>
                 </div>
                 <div style="font-size:12px;color:var(--muted);margin-top:3px;">Rust + Tauri v2 • Modrinth &amp; CurseForge</div>
               </div>
@@ -6951,7 +6951,7 @@
 
     if (res.has_update) {
       const latest = res.latest_version || '';
-      const cur = res.current_version || '1.0.4';
+      const cur = res.current_version || '1.0.5';
       if (pill) pill.style.display = 'inline-flex';
       if (pillText) pillText.textContent = `↑ v${latest}`;
       if (dot) dot.style.display = 'inline-block';
@@ -6976,7 +6976,7 @@
     if (card) card.classList.remove('has-update');
     if (actions) actions.style.display = 'none';
     if (notesBox) notesBox.style.display = 'none';
-    const cur = res.current_version || '1.0.4';
+    const cur = res.current_version || '1.0.5';
     if (title) title.textContent = `Установлена актуальная версия (v${cur})`;
     if (sub) sub.textContent = 'Новых релизов на GitHub пока нет';
   }

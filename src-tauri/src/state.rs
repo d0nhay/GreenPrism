@@ -15,7 +15,7 @@ mod embedded_cf {
     include!(concat!(env!("OUT_DIR"), "/embedded_cf.rs"));
 }
 
-pub const USER_AGENT: &str = "GreenPrismLauncher/1.0.4 (rust-tauri)";
+pub const USER_AGENT: &str = "GreenPrismLauncher/1.0.5 (rust-tauri)";
 pub const VERSIONS_CACHE_TTL: f64 = 6.0 * 3600.0;
 
 pub fn content_folder(content_type: &str) -> &'static str {
@@ -87,6 +87,7 @@ pub struct AppState {
     pub last_status: RwLock<String>,
     pub boot_instant: Instant,
     pub http: reqwest::Client,
+    pub http_direct: reqwest::Client,
     pub discord: DiscordRpcManager,
     pub app_handle: RwLock<Option<AppHandle>>,
 }
@@ -131,6 +132,15 @@ impl AppState {
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
 
+        let http_direct = reqwest::Client::builder()
+            .user_agent(USER_AGENT)
+            .no_proxy()
+            .connect_timeout(Duration::from_secs(12))
+            .timeout(Duration::from_secs(60))
+            .pool_max_idle_per_host(8)
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+
         Self {
             base_dir,
             default_mc_dir,
@@ -162,6 +172,7 @@ impl AppState {
             last_status: RwLock::new("Готов к запуску".to_string()),
             boot_instant: Instant::now(),
             http,
+            http_direct,
             discord: DiscordRpcManager::new(rpc_enabled),
             app_handle: RwLock::new(None),
         }

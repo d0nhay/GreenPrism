@@ -1,6 +1,6 @@
 [package]
 name = "greenprism"
-version = "1.0.4"
+version = "1.0.5"
 edition = "2021"
 description = "GreenPrism Minecraft Launcher (Rust + Tauri v2)"
 
@@ -21,7 +21,7 @@ tauri-runtime = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "rustls-tls-webpki-roots", "system-proxy", "http2", "json", "stream"] }
 futures-util = "0.3"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 sha1 = "0.10"
