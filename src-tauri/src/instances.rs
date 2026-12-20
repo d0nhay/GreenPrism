@@ -1,11 +1,15 @@
+use futures_util::StreamExt;
 use regex::Regex;
 use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fs;
+use std::io::Write;
 use std::path::Path;
-use std::sync::atomic::Ordering;
-use std::sync::OnceLock;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
+use tauri::AppHandle;
 
 use crate::dialogs;
 use crate::mc_install;
@@ -1216,5 +1220,367 @@ pub async fn check_launcher_update(state: &AppState) -> Value {
         "download_url": download_url,
         "notes": notes,
         "published_at": published_at
+    })
+}
+
+static UPDATE_INSTALLING: AtomicBool = AtomicBool::new(false);
+
+struct UpdateGuard;
+impl Drop for UpdateGuard {
+    fn drop(&mut self) {
+        UPDATE_INSTALLING.store(false, Ordering::Release);
+    }
+}
+
+fn parse_expected_sha256(sums_text: &str, asset_name: &str) -> Option<String> {
+    let target_low = asset_name.to_lowercase();
+    let mut fallback: Option<String> = None;
+    for line in sums_text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let token = trimmed
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .trim_start_matches('\u{feff}');
+        if token.len() == 64 && token.chars().all(|c| c.is_ascii_hexdigit()) {
+            let low_line = trimmed.to_lowercase();
+            if low_line.contains(&target_low) {
+                return Some(token.to_lowercase());
+            }
+            if fallback.is_none() {
+                fallback = Some(token.to_lowercase());
+            }
+        }
+    }
+    fallback
+}
+
+pub async fn install_launcher_update(app: AppHandle, state: Arc<AppState>) -> Value {
+    if state.running_inst_id.read().unwrap().is_some() {
+        return json!({
+            "ok": false,
+            "error": "Сначала закройте запущенный Minecraft, чтобы обновить лаунчер."
+        });
+    }
+    if UPDATE_INSTALLING.swap(true, Ordering::AcqRel) {
+        return json!({
+            "ok": false,
+            "error": "Обновление уже выполняется…"
+        });
+    }
+    let _guard = UpdateGuard;
+
+    let current = env!("CARGO_PKG_VERSION");
+    state.set_status("Поиск последнего релиза на GitHub...", Some(0.03), Some(true));
+
+    let resp = match state
+        .http
+        .get("https://api.github.com/repos/d0nhay/GreenPrism/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", crate::state::USER_AGENT)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            state.set_status("Готов к запуску", Some(0.0), Some(false));
+            return json!({
+                "ok": false,
+                "error": format!("Не удалось подключиться к GitHub: {}", e)
+            });
+        }
+    };
+
+    if !resp.status().is_success() {
+        state.set_status("Готов к запуску", Some(0.0), Some(false));
+        return json!({
+            "ok": false,
+            "error": format!("GitHub вернул ошибку HTTP {}", resp.status().as_u16())
+        });
+    }
+
+    let data: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(e) => {
+            state.set_status("Готов к запуску", Some(0.0), Some(false));
+            return json!({
+                "ok": false,
+                "error": format!("Не удалось разобрать ответ GitHub: {}", e)
+            });
+        }
+    };
+
+    let latest = data
+        .get("tag_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .trim_start_matches(|c| c == 'v' || c == 'V')
+        .trim()
+        .to_string();
+
+    if latest.is_empty() || parse_ver_tuple(&latest) <= parse_ver_tuple(current) {
+        state.set_status("Готов к запуску", Some(0.0), Some(false));
+        return json!({
+            "ok": false,
+            "error": format!("Уже установлена актуальная версия (v{}).", current)
+        });
+    }
+
+    let mut exe_asset: Option<(String, String)> = None;
+    let mut sha256_url: Option<String> = None;
+    if let Some(arr) = data.get("assets").and_then(|v| v.as_array()) {
+        for a in arr {
+            let name = a
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let dl = a
+                .get("browser_download_url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if dl.is_empty() {
+                continue;
+            }
+            let low = name.to_lowercase();
+            if exe_asset.is_none() && low.ends_with(".exe") {
+                exe_asset = Some((dl, name));
+            } else if sha256_url.is_none() && low == "sha256sums.txt" {
+                sha256_url = Some(dl);
+            }
+        }
+    }
+
+    let Some((download_url, asset_name)) = exe_asset else {
+        state.set_status("Готов к запуску", Some(0.0), Some(false));
+        return json!({
+            "ok": false,
+            "error": "В релизе не найден файл GreenPrism.exe. Попробуйте позже."
+        });
+    };
+
+    let current_exe = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(e) => {
+            state.set_status("Готов к запуску", Some(0.0), Some(false));
+            return json!({
+                "ok": false,
+                "error": format!("Не удалось определить путь к лаунчеру: {}", e)
+            });
+        }
+    };
+    let Some(exe_name) = current_exe.file_name().and_then(|n| n.to_str()) else {
+        state.set_status("Готов к запуску", Some(0.0), Some(false));
+        return json!({
+            "ok": false,
+            "error": "Некорректное имя исполняемого файла."
+        });
+    };
+
+    let new_exe = current_exe.with_file_name(format!("{}.update.tmp", exe_name));
+    let old_exe = current_exe.with_file_name(format!("{}.old", exe_name));
+
+    let mut file = match fs::File::create(&new_exe) {
+        Ok(f) => f,
+        Err(e) => {
+            state.set_status("Готов к запуску", Some(0.0), Some(false));
+            return json!({
+                "ok": false,
+                "error": format!(
+                    "Нет прав на запись в папку с лаунчером ({}). Скачайте обновление через «Открыть релиз».",
+                    e
+                )
+            });
+        }
+    };
+
+    let dl_resp = match state
+        .http
+        .get(&download_url)
+        .header("User-Agent", crate::state::USER_AGENT)
+        .timeout(Duration::from_secs(180))
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => {
+            drop(file);
+            let _ = fs::remove_file(&new_exe);
+            state.set_status("Готов к запуску", Some(0.0), Some(false));
+            return json!({
+                "ok": false,
+                "error": format!("Ошибка загрузки обновления (HTTP {}).", r.status().as_u16())
+            });
+        }
+        Err(e) => {
+            drop(file);
+            let _ = fs::remove_file(&new_exe);
+            state.set_status("Готов к запуску", Some(0.0), Some(false));
+            return json!({
+                "ok": false,
+                "error": format!("Ошибка загрузки обновления: {}", e)
+            });
+        }
+    };
+
+    let total_bytes = dl_resp.content_length().unwrap_or(0);
+    let mut stream = dl_resp.bytes_stream();
+    let mut hasher = Sha256::new();
+    let mut downloaded: u64 = 0;
+    let mut magic = [0u8; 2];
+    let mut magic_len: usize = 0;
+    let mut last_tick = Instant::now() - Duration::from_secs(1);
+
+    while let Some(item) = stream.next().await {
+        let chunk = match item {
+            Ok(c) => c,
+            Err(e) => {
+                drop(file);
+                let _ = fs::remove_file(&new_exe);
+                state.set_status("Готов к запуску", Some(0.0), Some(false));
+                return json!({
+                    "ok": false,
+                    "error": format!("Обрыв связи при загрузке обновления: {}", e)
+                });
+            }
+        };
+        if magic_len < 2 {
+            let take = (2 - magic_len).min(chunk.len());
+            magic[magic_len..magic_len + take].copy_from_slice(&chunk[..take]);
+            magic_len += take;
+        }
+        if let Err(e) = file.write_all(&chunk) {
+            drop(file);
+            let _ = fs::remove_file(&new_exe);
+            state.set_status("Готов к запуску", Some(0.0), Some(false));
+            return json!({
+                "ok": false,
+                "error": format!("Ошибка записи файла обновления: {}", e)
+            });
+        }
+        hasher.update(&chunk);
+        downloaded += chunk.len() as u64;
+
+        if last_tick.elapsed() >= Duration::from_millis(120) {
+            last_tick = Instant::now();
+            let dl_mb = downloaded as f64 / (1024.0 * 1024.0);
+            if total_bytes > 0 {
+                let total_mb = total_bytes as f64 / (1024.0 * 1024.0);
+                let ratio = (downloaded as f64 / total_bytes as f64).clamp(0.0, 1.0);
+                let pct = 0.05 + ratio * 0.83;
+                state.set_status(
+                    &format!("Обновление до v{}: {:.1} / {:.1} МБ", latest, dl_mb, total_mb),
+                    Some(pct),
+                    Some(true),
+                );
+            } else {
+                state.set_status(
+                    &format!("Обновление до v{}: {:.1} МБ", latest, dl_mb),
+                    Some(0.45),
+                    Some(true),
+                );
+            }
+        }
+    }
+
+    if let Err(e) = file.flush() {
+        drop(file);
+        let _ = fs::remove_file(&new_exe);
+        state.set_status("Готов к запуску", Some(0.0), Some(false));
+        return json!({
+            "ok": false,
+            "error": format!("Ошибка сохранения файла обновления: {}", e)
+        });
+    }
+    drop(file);
+
+    if downloaded < 1_000_000 || magic != *b"MZ" {
+        let _ = fs::remove_file(&new_exe);
+        state.set_status("Готов к запуску", Some(0.0), Some(false));
+        return json!({
+            "ok": false,
+            "error": "Скачанный файл обновления повреждён или неполный."
+        });
+    }
+
+    let actual_sha = hex::encode(hasher.finalize());
+    if let Some(sum_url) = sha256_url {
+        state.set_status("Проверка контрольной суммы SHA-256...", Some(0.92), Some(true));
+        if let Ok(sum_resp) = state
+            .http
+            .get(&sum_url)
+            .header("User-Agent", crate::state::USER_AGENT)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+        {
+            if sum_resp.status().is_success() {
+                if let Ok(text) = sum_resp.text().await {
+                    if let Some(expected) = parse_expected_sha256(&text, &asset_name) {
+                        if !expected.eq_ignore_ascii_case(&actual_sha) {
+                            let _ = fs::remove_file(&new_exe);
+                            state.set_status("Готов к запуску", Some(0.0), Some(false));
+                            return json!({
+                                "ok": false,
+                                "error": "Ошибка проверки SHA-256: скачанный файл повреждён."
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    state.set_status("Установка обновления и перезапуск...", Some(0.98), Some(true));
+    let _ = fs::remove_file(&old_exe);
+    if let Err(e) = fs::rename(&current_exe, &old_exe) {
+        let _ = fs::remove_file(&new_exe);
+        state.set_status("Готов к запуску", Some(0.0), Some(false));
+        return json!({
+            "ok": false,
+            "error": format!("Не удалось заменить файл лаунчера: {}", e)
+        });
+    }
+    if let Err(e) = fs::rename(&new_exe, &current_exe) {
+        let _ = fs::rename(&old_exe, &current_exe);
+        let _ = fs::remove_file(&new_exe);
+        state.set_status("Готов к запуску", Some(0.0), Some(false));
+        return json!({
+            "ok": false,
+            "error": format!("Не удалось установить новый файл лаунчера: {}", e)
+        });
+    }
+
+    state.closing.store(true, Ordering::Release);
+    state.flush_meta_cache();
+    state.discord.close();
+
+    if let Err(e) = std::process::Command::new(&current_exe).spawn() {
+        state.closing.store(false, Ordering::Release);
+        state.set_status("Обновление установлено — перезапустите лаунчер вручную", Some(0.0), Some(false));
+        return json!({
+            "ok": false,
+            "error": format!("Файл обновлён, но не удалось перезапустить автоматически: {}", e)
+        });
+    }
+
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(180)).await;
+        app.exit(0);
+    });
+
+    json!({
+        "ok": true,
+        "restarting": true,
+        "version": latest
     })
 }

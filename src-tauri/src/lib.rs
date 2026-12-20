@@ -118,6 +118,9 @@ async fn api_dispatch(
             json!(true)
         }
         "check_launcher_update" => instances::check_launcher_update(&st).await,
+        "install_launcher_update" => {
+            instances::install_launcher_update(app.clone(), st.clone()).await
+        }
 
         // Window Controls
         "win_show" => window_ops::win_show(&app),
@@ -443,6 +446,23 @@ pub fn run() {
 
             // Start Discord RPC menu state
             setup_state.discord.set_launcher_menu();
+
+            // Clean up leftover .old binary after self-update
+            tauri::async_runtime::spawn(async move {
+                if let Ok(cur) = std::env::current_exe() {
+                    if let Some(name) = cur.file_name().and_then(|n| n.to_str()) {
+                        let old = cur.with_file_name(format!("{}.old", name));
+                        if old.exists() {
+                            for _ in 0..4 {
+                                tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+                                if std::fs::remove_file(&old).is_ok() || !old.exists() {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
 
             // Safety fallback: ensure main window becomes visible even if JS takes longer
             let fallback_handle = handle.clone();
