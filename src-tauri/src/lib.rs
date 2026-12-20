@@ -137,9 +137,14 @@ async fn api_dispatch(
         "clear_instance_icon" => instances::clear_instance_icon(&st, &arg_str(&args, 0)),
         "select_background_image" => instances::select_background_image(&st).await,
         "reset_background_image" => instances::reset_background_image(&st),
-        "save_background_settings" => {
-            instances::save_background_settings(&st, arg_f64(&args, 0, 55.0), arg_f64(&args, 1, 4.0))
-        }
+        "save_background_settings" => instances::save_background_settings(
+            &st,
+            arg_f64(&args, 0, 55.0),
+            arg_f64(&args, 1, 4.0),
+            arg_f64(&args, 2, 50.0),
+            arg_f64(&args, 3, 50.0),
+            arg_f64(&args, 4, 100.0),
+        ),
 
         // Instances
         "create_instance" => instances::create_instance(

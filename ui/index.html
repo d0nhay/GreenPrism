@@ -470,6 +470,7 @@
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
+    transform-origin: 50% 50%;
     transform: scale(1.05);
     transition: filter 0.15s ease;
   }
@@ -748,6 +749,103 @@
     place-items: center;
     overflow: hidden;
     flex-shrink: 0;
+  }
+  .bg-preview-thumb.clickable {
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+  .bg-preview-thumb.clickable:hover {
+    border-color: var(--accent);
+  }
+  .bg-effects-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 600px) {
+    .bg-effects-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  /* Discord-style Background Crop Modal */
+  .bg-crop-modal {
+    width: min(620px, 94vw);
+  }
+  .bg-crop-stage {
+    position: relative;
+    width: 100%;
+    height: 330px;
+    border-radius: 12px;
+    overflow: hidden;
+    background-color: #090b10;
+    background-image:
+      linear-gradient(45deg, #11151d 25%, transparent 25%),
+      linear-gradient(-45deg, #11151d 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #11151d 75%),
+      linear-gradient(-45deg, transparent 75%, #11151d 75%);
+    background-size: 18px 18px;
+    background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    border: 1px solid var(--border-strong);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+  .bg-crop-stage.dragging {
+    cursor: grabbing;
+  }
+  .bg-crop-img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    max-height: none;
+    pointer-events: none;
+    user-select: none;
+    will-change: transform;
+  }
+  .bg-crop-frame {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    border-radius: 8px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.66);
+    pointer-events: none;
+    z-index: 3;
+    transition: border-color 0.15s ease;
+  }
+  .bg-crop-stage.dragging .bg-crop-frame {
+    border-color: var(--accent);
+  }
+  .bg-crop-grid {
+    position: absolute;
+    inset: 0;
+    border-radius: 6px;
+    opacity: 0;
+    transition: opacity 0.16s ease;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.28) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.28) 1px, transparent 1px);
+    background-size: 33.333% 33.333%;
+  }
+  .bg-crop-stage:hover .bg-crop-grid,
+  .bg-crop-stage.dragging .bg-crop-grid {
+    opacity: 1;
+  }
+  .bg-crop-zoom-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 2px 4px 0;
+  }
+  .bg-crop-zoom-row svg {
+    flex-shrink: 0;
+    color: var(--muted);
+    stroke: currentColor;
+  }
+  .bg-crop-zoom-row input[type="range"] {
+    flex: 1;
   }
 
   /* Frameless Mouse Resize Handles */
@@ -3209,7 +3307,7 @@
             <div class="bg-settings-card">
               <div class="bg-controls-top">
                 <div class="bg-preview-wrap">
-                  <div class="bg-preview-thumb" id="bgPreviewThumb">
+                  <div class="bg-preview-thumb" id="bgPreviewThumb" title="Настроить область фона" onclick="if(currentBgUri) openBgCropModal()">
                     <span id="bgEmptyHint" style="font-size:11px;color:var(--muted);">Без фона</span>
                   </div>
                   <div>
@@ -3217,10 +3315,14 @@
                     <div style="font-size:11.5px;color:var(--muted);margin-top:2px;" id="bgStatusSub">Картинка не выбрана (используется цвет темы)</div>
                   </div>
                 </div>
-                <div style="display:flex;gap:8px;align-items:center;">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                   <button type="button" class="btn btn-ghost" onclick="selectCustomBackground()">
                     <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                     Выбрать фон
+                  </button>
+                  <button type="button" class="btn btn-ghost" id="bgCropBtn" onclick="openBgCropModal()" style="display:none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+                    Кадрировать
                   </button>
                   <button type="button" class="btn btn-ghost" id="bgResetBtn" onclick="resetCustomBackground()" style="display:none;">
                     Сбросить
@@ -3229,20 +3331,22 @@
               </div>
 
               <div id="bgSlidersWrap" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
-                <div style="margin-bottom:14px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                    <span style="font-size:12.5px;font-weight:700;">Затемнение</span>
-                    <span class="ram-value-pill" id="bgDimLabel" style="font-size:11.5px;padding:2px 8px;">55%</span>
+                <div class="bg-effects-grid">
+                  <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                      <span style="font-size:12.5px;font-weight:700;">Затемнение</span>
+                      <span class="ram-value-pill" id="bgDimLabel" style="font-size:11.5px;padding:2px 8px;">55%</span>
+                    </div>
+                    <input type="range" id="bgDimSlider" min="0" max="90" step="1" value="55" oninput="onBgDimInput(this.value)" onchange="onBgSettingChange()" />
                   </div>
-                  <input type="range" id="bgDimSlider" min="0" max="90" step="1" value="55" oninput="onBgDimInput(this.value)" onchange="onBgSettingChange()" />
-                </div>
 
-                <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                    <span style="font-size:12.5px;font-weight:700;">Размытие</span>
-                    <span class="ram-value-pill" id="bgBlurLabel" style="font-size:11.5px;padding:2px 8px;">4 px</span>
+                  <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                      <span style="font-size:12.5px;font-weight:700;">Размытие</span>
+                      <span class="ram-value-pill" id="bgBlurLabel" style="font-size:11.5px;padding:2px 8px;">20%</span>
+                    </div>
+                    <input type="range" id="bgBlurSlider" min="0" max="100" step="1" value="20" oninput="onBgBlurInput(this.value)" onchange="onBgSettingChange()" />
                   </div>
-                  <input type="range" id="bgBlurSlider" min="0" max="20" step="1" value="4" oninput="onBgBlurInput(this.value)" onchange="onBgSettingChange()" />
                 </div>
               </div>
             </div>
@@ -3660,6 +3764,35 @@
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="closeProfileModal();switchView('settings')">Все настройки</button>
       <button class="btn btn-primary" onclick="closeProfileModal()">Готово</button>
+    </div>
+  </div>
+</div>
+
+<!-- Настройка области кастомного фона (в стиле Discord) -->
+<div id="bgCropModal" class="modal-backdrop" onclick="if(event.target===this) closeBgCropModal()">
+  <div class="modal bg-crop-modal">
+    <div class="modal-head">
+      <h3 style="font-size:16px;">Настройка фона</h3>
+      <button type="button" class="btn btn-ghost btn-icon" style="width:32px;height:32px;" onclick="closeBgCropModal()">✕</button>
+    </div>
+    <div class="modal-body" style="gap:14px;">
+      <div class="bg-crop-stage" id="bgCropStage" title="Перетащите изображение мышкой, колёсико — масштаб">
+        <img id="bgCropImg" class="bg-crop-img" draggable="false" alt="" />
+        <div class="bg-crop-frame" id="bgCropFrame"><div class="bg-crop-grid"></div></div>
+      </div>
+      <div class="bg-crop-zoom-row">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        <input type="range" id="bgCropZoomSlider" min="100" max="250" step="1" value="100" oninput="onBgCropZoomInput(this.value)" />
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        <span class="ram-value-pill" id="bgCropZoomLabel" style="font-size:11.5px;padding:2px 8px;min-width:50px;text-align:center;">100%</span>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <button type="button" class="btn btn-ghost" onclick="resetBgCropModal()">Сбросить</button>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-ghost" onclick="closeBgCropModal()">Отмена</button>
+        <button type="button" class="btn btn-primary" onclick="applyBgCropModal()">Применить</button>
+      </div>
     </div>
   </div>
 </div>
@@ -4960,7 +5093,14 @@
     if (cfField) cfField.style.display = state.has_embedded_cf_key ? 'none' : 'block';
     document.getElementById('stopGameBtn').style.display = state.running_inst_id ? 'inline-flex' : 'none';
 
-    applyCustomBackground(state.custom_bg_uri, state.custom_bg_dim, state.custom_bg_blur);
+    applyCustomBackground(
+      state.custom_bg_uri,
+      state.custom_bg_dim,
+      state.custom_bg_blur,
+      state.custom_bg_pos_x,
+      state.custom_bg_pos_y,
+      state.custom_bg_scale
+    );
 
     renderHero();
     renderInstances();
@@ -7291,18 +7431,57 @@
   let currentBgUri = '';
   let appliedBgUri = null;
   let currentBgDim = 55;
-  let currentBgBlur = 4;
+  let currentBgBlur = 4; // stored in px (0..20), shown as 0..100%
+  let currentBgPosX = 50;
+  let currentBgPosY = 50;
+  let currentBgScale = 100;
   let bgBlurRaf = null;
 
-  function applyCustomBackground(uri, dim, blur) {
+  function _parseClampedFloat(val, min, max, fallback) {
+    const n = parseFloat(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function _blurPxToPct(px) {
+    return Math.max(0, Math.min(100, Math.round((_parseClampedFloat(px, 0, 20, 4) / 20) * 100)));
+  }
+
+  function _blurPctToPx(pct) {
+    return Math.round(_parseClampedFloat(pct, 0, 100, 20) * 0.2 * 100) / 100;
+  }
+
+  function updateBgPositionAndScaleUI() {
+    const img = document.getElementById('customBgImg');
+    const preview = document.getElementById('bgPreviewThumb');
+    const posStr = `${currentBgPosX}% ${currentBgPosY}%`;
+    const scaleRatio = currentBgScale / 100;
+
+    if (img) {
+      img.style.backgroundPosition = posStr;
+      img.style.transformOrigin = posStr;
+      img.style.transform = `scale(${(scaleRatio * 1.05).toFixed(4)})`;
+    }
+    if (preview) {
+      preview.style.backgroundPosition = posStr;
+    }
+  }
+
+  function applyCustomBackground(uri, dim, blur, posX, posY, scale) {
     currentBgUri = uri || '';
-    if (dim !== undefined && dim !== null) currentBgDim = Math.max(0, Math.min(90, parseInt(dim, 10) || 0));
-    if (blur !== undefined && blur !== null) currentBgBlur = Math.max(0, Math.min(20, parseInt(blur, 10) || 0));
+    if (dim !== undefined && dim !== null) currentBgDim = Math.round(_parseClampedFloat(dim, 0, 90, currentBgDim));
+    if (blur !== undefined && blur !== null) currentBgBlur = _parseClampedFloat(blur, 0, 20, currentBgBlur);
+    if (posX !== undefined && posX !== null) currentBgPosX = _parseClampedFloat(posX, 0, 100, currentBgPosX);
+    if (posY !== undefined && posY !== null) currentBgPosY = _parseClampedFloat(posY, 0, 100, currentBgPosY);
+    if (scale !== undefined && scale !== null) currentBgScale = _parseClampedFloat(scale, 100, 250, currentBgScale);
 
     if (state) {
       state.custom_bg_uri = currentBgUri;
       state.custom_bg_dim = currentBgDim;
       state.custom_bg_blur = currentBgBlur;
+      state.custom_bg_pos_x = currentBgPosX;
+      state.custom_bg_pos_y = currentBgPosY;
+      state.custom_bg_scale = currentBgScale;
     }
 
     const root = document.getElementById('customBgRoot');
@@ -7310,6 +7489,7 @@
     const dimEl = document.getElementById('customBgDim');
     const preview = document.getElementById('bgPreviewThumb');
     const emptyHint = document.getElementById('bgEmptyHint');
+    const cropBtn = document.getElementById('bgCropBtn');
     const resetBtn = document.getElementById('bgResetBtn');
     const slidersWrap = document.getElementById('bgSlidersWrap');
     const titleEl = document.getElementById('bgStatusTitle');
@@ -7332,23 +7512,33 @@
       if (dimEl) {
         dimEl.style.backgroundColor = `rgba(0, 0, 0, ${currentBgDim / 100})`;
       }
-      if (preview && uriChanged) preview.style.backgroundImage = `url("${currentBgUri}")`;
+      if (preview) {
+        if (uriChanged) preview.style.backgroundImage = `url("${currentBgUri}")`;
+        preview.classList.add('clickable');
+      }
       if (emptyHint) emptyHint.style.display = 'none';
+      if (cropBtn) cropBtn.style.display = 'inline-flex';
       if (resetBtn) resetBtn.style.display = 'inline-flex';
       if (slidersWrap) slidersWrap.style.display = 'block';
       if (titleEl) titleEl.textContent = 'Свой фон';
-      if (subEl) subEl.textContent = 'Изображение установлено';
+      if (subEl) subEl.textContent = 'Нажмите «Кадрировать» или на миниатюру, чтобы выбрать область';
     } else {
       document.body.classList.remove('has-custom-bg');
       if (root) root.style.display = 'none';
       if (img && uriChanged) img.style.backgroundImage = 'none';
-      if (preview && uriChanged) preview.style.backgroundImage = 'none';
+      if (preview) {
+        if (uriChanged) preview.style.backgroundImage = 'none';
+        preview.classList.remove('clickable');
+      }
       if (emptyHint) emptyHint.style.display = 'block';
+      if (cropBtn) cropBtn.style.display = 'none';
       if (resetBtn) resetBtn.style.display = 'none';
       if (slidersWrap) slidersWrap.style.display = 'none';
       if (titleEl) titleEl.textContent = 'Стандартный фон';
       if (subEl) subEl.textContent = 'Картинка не выбрана (используется цвет темы)';
     }
+
+    updateBgPositionAndScaleUI();
 
     if (dimSlider) {
       dimSlider.value = currentBgDim;
@@ -7356,15 +7546,16 @@
     }
     if (dimLabel) dimLabel.textContent = `${currentBgDim}%`;
 
+    const blurPct = _blurPxToPct(currentBgBlur);
     if (blurSlider) {
-      blurSlider.value = currentBgBlur;
-      blurSlider.style.setProperty('--pct', `${(currentBgBlur / 20) * 100}%`);
+      blurSlider.value = blurPct;
+      blurSlider.style.setProperty('--pct', `${blurPct}%`);
     }
-    if (blurLabel) blurLabel.textContent = `${currentBgBlur} px`;
+    if (blurLabel) blurLabel.textContent = `${blurPct}%`;
   }
 
   function onBgDimInput(val) {
-    currentBgDim = Math.max(0, Math.min(90, parseInt(val, 10) || 0));
+    currentBgDim = Math.round(_parseClampedFloat(val, 0, 90, currentBgDim));
     if (state) state.custom_bg_dim = currentBgDim;
     const dimEl = document.getElementById('customBgDim');
     if (dimEl) dimEl.style.backgroundColor = `rgba(0, 0, 0, ${currentBgDim / 100})`;
@@ -7375,12 +7566,13 @@
   }
 
   function onBgBlurInput(val) {
-    currentBgBlur = Math.max(0, Math.min(20, parseInt(val, 10) || 0));
+    const pct = Math.round(_parseClampedFloat(val, 0, 100, _blurPxToPct(currentBgBlur)));
+    currentBgBlur = _blurPctToPx(pct);
     if (state) state.custom_bg_blur = currentBgBlur;
     const label = document.getElementById('bgBlurLabel');
-    if (label) label.textContent = `${currentBgBlur} px`;
+    if (label) label.textContent = `${pct}%`;
     const slider = document.getElementById('bgBlurSlider');
-    if (slider) slider.style.setProperty('--pct', `${(currentBgBlur / 20) * 100}%`);
+    if (slider) slider.style.setProperty('--pct', `${pct}%`);
     if (!bgBlurRaf) {
       bgBlurRaf = requestAnimationFrame(() => {
         bgBlurRaf = null;
@@ -7394,13 +7586,243 @@
     if (state) {
       state.custom_bg_dim = currentBgDim;
       state.custom_bg_blur = currentBgBlur;
+      state.custom_bg_pos_x = currentBgPosX;
+      state.custom_bg_pos_y = currentBgPosY;
+      state.custom_bg_scale = currentBgScale;
     }
     if (window.pywebview && window.pywebview.api && window.pywebview.api.save_background_settings) {
       try {
-        await window.pywebview.api.save_background_settings(currentBgDim, currentBgBlur);
+        await window.pywebview.api.save_background_settings(
+          currentBgDim,
+          currentBgBlur,
+          currentBgPosX,
+          currentBgPosY,
+          currentBgScale
+        );
         showSettingsSavedBadge();
       } catch (_e) {}
     }
+  }
+
+  // ---- Discord-style Background Crop Modal ----
+  const bgCrop = {
+    open: false,
+    bound: false,
+    natW: 1600,
+    natH: 900,
+    stageW: 570,
+    stageH: 330,
+    frameW: 400,
+    frameH: 250,
+    coverW: 400,
+    coverH: 250,
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+  };
+
+  function _bgCropMaxOffsets() {
+    const imgW = bgCrop.coverW * bgCrop.zoom;
+    const imgH = bgCrop.coverH * bgCrop.zoom;
+    return {
+      imgW,
+      imgH,
+      maxX: Math.max(0, (imgW - bgCrop.frameW) / 2),
+      maxY: Math.max(0, (imgH - bgCrop.frameH) / 2),
+    };
+  }
+
+  function _clampBgCropOffsets() {
+    const { maxX, maxY } = _bgCropMaxOffsets();
+    bgCrop.offsetX = Math.max(-maxX, Math.min(maxX, bgCrop.offsetX));
+    bgCrop.offsetY = Math.max(-maxY, Math.min(maxY, bgCrop.offsetY));
+  }
+
+  function _renderBgCrop() {
+    const img = document.getElementById('bgCropImg');
+    const slider = document.getElementById('bgCropZoomSlider');
+    const label = document.getElementById('bgCropZoomLabel');
+    const { imgW, imgH } = _bgCropMaxOffsets();
+    if (img) {
+      const tx = bgCrop.stageW / 2 - imgW / 2 + bgCrop.offsetX;
+      const ty = bgCrop.stageH / 2 - imgH / 2 + bgCrop.offsetY;
+      img.style.width = `${imgW.toFixed(2)}px`;
+      img.style.height = `${imgH.toFixed(2)}px`;
+      img.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`;
+    }
+    const pctVal = Math.round(bgCrop.zoom * 100);
+    if (slider) {
+      slider.value = pctVal;
+      slider.style.setProperty('--pct', `${((pctVal - 100) / 150) * 100}%`);
+    }
+    if (label) label.textContent = `${pctVal}%`;
+  }
+
+  function _layoutBgCrop(initFromState = false) {
+    const stage = document.getElementById('bgCropStage');
+    const frame = document.getElementById('bgCropFrame');
+    if (!stage || !frame) return;
+    const rect = stage.getBoundingClientRect();
+    bgCrop.stageW = Math.max(200, rect.width || 570);
+    bgCrop.stageH = Math.max(180, rect.height || 330);
+
+    const winAspect = Math.max(1.2, Math.min(2.1, window.innerWidth / Math.max(1, window.innerHeight)));
+    const padX = 64;
+    const padY = 48;
+    const maxFW = Math.max(140, bgCrop.stageW - padX);
+    const maxFH = Math.max(100, bgCrop.stageH - padY);
+    if (maxFW / maxFH > winAspect) {
+      bgCrop.frameH = maxFH;
+      bgCrop.frameW = maxFH * winAspect;
+    } else {
+      bgCrop.frameW = maxFW;
+      bgCrop.frameH = maxFW / winAspect;
+    }
+    frame.style.width = `${bgCrop.frameW.toFixed(2)}px`;
+    frame.style.height = `${bgCrop.frameH.toFixed(2)}px`;
+
+    const natAspect = bgCrop.natW / Math.max(1, bgCrop.natH);
+    const frameAspect = bgCrop.frameW / Math.max(1, bgCrop.frameH);
+    if (natAspect > frameAspect) {
+      bgCrop.coverH = bgCrop.frameH;
+      bgCrop.coverW = bgCrop.frameH * natAspect;
+    } else {
+      bgCrop.coverW = bgCrop.frameW;
+      bgCrop.coverH = bgCrop.frameW / natAspect;
+    }
+
+    if (initFromState) {
+      bgCrop.zoom = _parseClampedFloat(currentBgScale, 100, 250, 100) / 100;
+      const { maxX, maxY } = _bgCropMaxOffsets();
+      bgCrop.offsetX = (0.5 - _parseClampedFloat(currentBgPosX, 0, 100, 50) / 100) * 2 * maxX;
+      bgCrop.offsetY = (0.5 - _parseClampedFloat(currentBgPosY, 0, 100, 50) / 100) * 2 * maxY;
+    }
+    _clampBgCropOffsets();
+    _renderBgCrop();
+  }
+
+  function _bindBgCropStage() {
+    if (bgCrop.bound) return;
+    const stage = document.getElementById('bgCropStage');
+    if (!stage) return;
+    bgCrop.bound = true;
+
+    let dragging = false;
+    let pointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let startOffX = 0;
+    let startOffY = 0;
+
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      dragging = true;
+      pointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      startOffX = bgCrop.offsetX;
+      startOffY = bgCrop.offsetY;
+      stage.classList.add('dragging');
+      try { stage.setPointerCapture(pointerId); } catch (_e) {}
+      e.preventDefault();
+    });
+
+    stage.addEventListener('pointermove', (e) => {
+      if (!dragging || e.pointerId !== pointerId) return;
+      bgCrop.offsetX = startOffX + (e.clientX - startX);
+      bgCrop.offsetY = startOffY + (e.clientY - startY);
+      _clampBgCropOffsets();
+      _renderBgCrop();
+    });
+
+    const endDrag = (e) => {
+      if (!dragging || (pointerId !== null && e.pointerId !== pointerId)) return;
+      dragging = false;
+      stage.classList.remove('dragging');
+      try { stage.releasePointerCapture(pointerId); } catch (_e) {}
+      pointerId = null;
+    };
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const step = e.deltaY < 0 ? 5 : -5;
+      const curPct = Math.round(bgCrop.zoom * 100);
+      onBgCropZoomInput(Math.max(100, Math.min(250, curPct + step)));
+    }, { passive: false });
+
+    window.addEventListener('resize', () => {
+      if (bgCrop.open) _layoutBgCrop(false);
+    });
+  }
+
+  function openBgCropModal() {
+    if (!currentBgUri) return;
+    const modal = document.getElementById('bgCropModal');
+    const img = document.getElementById('bgCropImg');
+    if (!modal || !img) return;
+    _bindBgCropStage();
+    bgCrop.open = true;
+    modal.classList.add('open');
+
+    const startLayout = () => {
+      if (!bgCrop.open) return;
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        bgCrop.natW = img.naturalWidth;
+        bgCrop.natH = img.naturalHeight;
+      }
+      _layoutBgCrop(true);
+    };
+
+    if (img.getAttribute('src') !== currentBgUri) {
+      img.onload = () => requestAnimationFrame(startLayout);
+      img.src = currentBgUri;
+    } else if (img.complete && img.naturalWidth > 0) {
+      requestAnimationFrame(startLayout);
+    } else {
+      img.onload = () => requestAnimationFrame(startLayout);
+    }
+  }
+
+  function closeBgCropModal() {
+    bgCrop.open = false;
+    const modal = document.getElementById('bgCropModal');
+    if (modal) modal.classList.remove('open');
+  }
+
+  function onBgCropZoomInput(val) {
+    const oldZoom = bgCrop.zoom || 1;
+    const newZoom = _parseClampedFloat(val, 100, 250, 100) / 100;
+    const ratio = newZoom / oldZoom;
+    bgCrop.zoom = newZoom;
+    bgCrop.offsetX *= ratio;
+    bgCrop.offsetY *= ratio;
+    _clampBgCropOffsets();
+    _renderBgCrop();
+  }
+
+  function resetBgCropModal() {
+    bgCrop.zoom = 1;
+    bgCrop.offsetX = 0;
+    bgCrop.offsetY = 0;
+    _clampBgCropOffsets();
+    _renderBgCrop();
+  }
+
+  async function applyBgCropModal() {
+    const { maxX, maxY } = _bgCropMaxOffsets();
+    currentBgPosX = maxX > 0.001
+      ? Math.max(0, Math.min(100, Math.round((0.5 - bgCrop.offsetX / (2 * maxX)) * 1000) / 10))
+      : 50;
+    currentBgPosY = maxY > 0.001
+      ? Math.max(0, Math.min(100, Math.round((0.5 - bgCrop.offsetY / (2 * maxY)) * 1000) / 10))
+      : 50;
+    currentBgScale = Math.max(100, Math.min(250, Math.round(bgCrop.zoom * 100)));
+    updateBgPositionAndScaleUI();
+    closeBgCropModal();
+    await onBgSettingChange();
+    showToast('Положение фона сохранено');
   }
 
   async function selectCustomBackground() {
@@ -7408,8 +7830,15 @@
     try {
       const res = await window.pywebview.api.select_background_image();
       if (res && res.ok && res.bg_uri) {
-        applyCustomBackground(res.bg_uri, res.dim ?? currentBgDim, res.blur ?? currentBgBlur);
-        showToast('Фон лаунчера обновлён');
+        applyCustomBackground(
+          res.bg_uri,
+          res.dim ?? currentBgDim,
+          res.blur ?? currentBgBlur,
+          res.pos_x ?? 50,
+          res.pos_y ?? 50,
+          res.scale ?? 100
+        );
+        openBgCropModal();
       } else if (res && res.error) {
         showToast(res.error, 'warn');
       }
@@ -7423,7 +7852,8 @@
     try {
       const res = await window.pywebview.api.reset_background_image();
       if (res && res.ok) {
-        applyCustomBackground('', currentBgDim, currentBgBlur);
+        closeBgCropModal();
+        applyCustomBackground('', currentBgDim, currentBgBlur, 50, 50, 100);
         showToast('Кастомный фон сброшен');
       }
     } catch (e) {
@@ -7919,6 +8349,7 @@
     }
     const order = [
       ['rescueModal', closeRescueModal],
+      ['bgCropModal', closeBgCropModal],
       ['rawZipModal', closeRawZipModal],
       ['skippedModsModal', closeSkippedModsModal],
       ['cmdPaletteModal', closeCommandPalette],

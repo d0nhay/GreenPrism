@@ -435,9 +435,12 @@ pub async fn select_background_image(state: &AppState) -> Value {
     let (dim, blur) = {
         let mut cfg = state.config.write().unwrap();
         cfg["custom_bg_file"] = json!(dst_name);
+        cfg["custom_bg_pos_x"] = json!(50.0);
+        cfg["custom_bg_pos_y"] = json!(50.0);
+        cfg["custom_bg_scale"] = json!(100.0);
         (
             cfg.get("custom_bg_dim").and_then(|v| v.as_i64()).unwrap_or(55),
-            cfg.get("custom_bg_blur").and_then(|v| v.as_i64()).unwrap_or(4),
+            cfg.get("custom_bg_blur").and_then(|v| v.as_f64()).unwrap_or(4.0),
         )
     };
     state.save_config();
@@ -448,6 +451,9 @@ pub async fn select_background_image(state: &AppState) -> Value {
         "bg_uri": uri,
         "dim": dim,
         "blur": blur,
+        "pos_x": 50.0,
+        "pos_y": 50.0,
+        "scale": 100.0,
         "state": state.get_state_json()
     })
 }
@@ -470,16 +476,36 @@ pub fn reset_background_image(state: &AppState) -> Value {
     json!({ "ok": true, "bg_uri": "", "state": state.get_state_json() })
 }
 
-pub fn save_background_settings(state: &AppState, dim: f64, blur: f64) -> Value {
+pub fn save_background_settings(
+    state: &AppState,
+    dim: f64,
+    blur: f64,
+    pos_x: f64,
+    pos_y: f64,
+    scale: f64,
+) -> Value {
     let dim_val = (dim.round() as i64).clamp(0, 90);
-    let blur_val = (blur.round() as i64).clamp(0, 20);
+    let blur_val = (blur.clamp(0.0, 20.0) * 100.0).round() / 100.0;
+    let pos_x_val = (pos_x.clamp(0.0, 100.0) * 10.0).round() / 10.0;
+    let pos_y_val = (pos_y.clamp(0.0, 100.0) * 10.0).round() / 10.0;
+    let scale_val = (scale.clamp(100.0, 250.0) * 10.0).round() / 10.0;
     {
         let mut cfg = state.config.write().unwrap();
         cfg["custom_bg_dim"] = json!(dim_val);
         cfg["custom_bg_blur"] = json!(blur_val);
+        cfg["custom_bg_pos_x"] = json!(pos_x_val);
+        cfg["custom_bg_pos_y"] = json!(pos_y_val);
+        cfg["custom_bg_scale"] = json!(scale_val);
     }
     state.save_config();
-    json!({ "ok": true, "dim": dim_val, "blur": blur_val })
+    json!({
+        "ok": true,
+        "dim": dim_val,
+        "blur": blur_val,
+        "pos_x": pos_x_val,
+        "pos_y": pos_y_val,
+        "scale": scale_val
+    })
 }
 
 pub fn sanitize_id_part(s: &str) -> String {

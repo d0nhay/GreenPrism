@@ -504,7 +504,10 @@ impl AppState {
             "sidebar_collapsed": cfg.get("sidebar_collapsed").and_then(|v| v.as_bool()).unwrap_or(false),
             "custom_bg_uri": self.get_custom_bg_uri(),
             "custom_bg_dim": cfg.get("custom_bg_dim").and_then(|v| v.as_i64()).unwrap_or(55),
-            "custom_bg_blur": cfg.get("custom_bg_blur").and_then(|v| v.as_i64()).unwrap_or(4),
+            "custom_bg_blur": cfg.get("custom_bg_blur").and_then(|v| v.as_f64()).unwrap_or(4.0),
+            "custom_bg_pos_x": cfg.get("custom_bg_pos_x").and_then(|v| v.as_f64()).unwrap_or(50.0),
+            "custom_bg_pos_y": cfg.get("custom_bg_pos_y").and_then(|v| v.as_f64()).unwrap_or(50.0),
+            "custom_bg_scale": cfg.get("custom_bg_scale").and_then(|v| v.as_f64()).unwrap_or(100.0),
             "cached_versions_count": installed_ids.len(),
             "launcher_version": env!("CARGO_PKG_VERSION"),
             "running_inst_id": running_id,
@@ -569,6 +572,9 @@ fn load_config(config_path: &Path, default_mc_dir: &Path) -> Value {
         "custom_bg_file": "",
         "custom_bg_dim": 55,
         "custom_bg_blur": 4,
+        "custom_bg_pos_x": 50,
+        "custom_bg_pos_y": 50,
+        "custom_bg_scale": 100,
         "instances": []
     });
 
