@@ -259,6 +259,12 @@ fn build_classpath(mc_dir: &Path, merged: &Value, root_mc: &str) -> String {
 }
 
 pub fn launch_instance(state: Arc<AppState>, inst_id: String, force_verify: bool) -> Value {
+    if !state.has_msa_account() || state.get_active_account().is_none() {
+        return json!({
+            "ok": false,
+            "error": "Для запуска игры войдите в лицензионный аккаунт Microsoft (меню профилей внизу слева)."
+        });
+    }
     if state.is_busy.load(Ordering::Acquire) {
         return json!({ "ok": false, "error": "Сейчас уже идёт установка или запуск игры" });
     }
@@ -452,10 +458,12 @@ async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool
 
         state.set_status("Подготовка запуска...", Some(1.0), Some(true));
 
-        let mut active_acc = state.get_active_account();
-        let is_elyby = active_acc.get("type").and_then(|v| v.as_str()) == Some("elyby");
-        if is_elyby {
-            active_acc = accounts::refresh_elyby_account(&state, active_acc, Some(&inst_id)).await?;
+        let mut active_acc = state.get_active_account().ok_or_else(|| {
+            "Не выбран аккаунт Microsoft. Откройте меню профилей и выполните вход.".to_string()
+        })?;
+        let is_msa = active_acc.get("type").and_then(|v| v.as_str()) == Some("msa");
+        if is_msa {
+            active_acc = accounts::refresh_msa_account(&state, active_acc, Some(&inst_id)).await?;
         }
         let username = active_acc
             .get("username")
@@ -475,7 +483,7 @@ async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool
         let ram_mb = (((raw_ram / 128.0).round() * 128.0) as i64).clamp(1024, 16384);
         let xms_mb = ram_mb.min(2048);
 
-        let player_uuid = if is_elyby {
+        let player_uuid = if is_msa {
             let u = format_mc_uuid(active_acc.get("uuid").and_then(|v| v.as_str()).unwrap_or(""));
             if u.is_empty() {
                 offline_uuid(&username)
@@ -485,7 +493,7 @@ async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool
         } else {
             offline_uuid(&username)
         };
-        let auth_token = if is_elyby {
+        let auth_token = if is_msa {
             active_acc
                 .get("access_token")
                 .and_then(|v| v.as_str())
@@ -598,7 +606,7 @@ async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool
         vars.insert("auth_access_token".to_string(), auth_token);
         vars.insert("clientid".to_string(), "0".to_string());
         vars.insert("auth_xuid".to_string(), "0".to_string());
-        vars.insert("user_type".to_string(), "mojang".to_string());
+        vars.insert("user_type".to_string(), if is_msa { "msa" } else { "legacy" }.to_string());
         vars.insert("version_type".to_string(), version_type);
         vars.insert(
             "natives_directory".to_string(),
@@ -624,15 +632,10 @@ async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool
         }
 
         let mut jvm_args: Vec<String> = Vec::new();
-        if is_elyby {
-            let inj = accounts::ensure_authlib_injector(&state, Some(&inst_id)).await?;
-            jvm_args.push(format!("-javaagent:{}=ely.by", inj));
+        if is_msa {
             state.push_log(
                 &inst_id,
-                format!(
-                    "[Ely.by] Активен аккаунт {} (authlib-injector подключён)",
-                    username
-                ),
+                format!("[Microsoft] Активен лицензионный аккаунт {}", username),
             );
         }
 

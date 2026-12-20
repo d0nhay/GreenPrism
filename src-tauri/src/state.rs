@@ -60,7 +60,6 @@ pub struct AppState {
     pub default_mc_dir: PathBuf,
     pub instances_dir: PathBuf,
     pub config_path: PathBuf,
-    pub authlib_injector_path: PathBuf,
     pub versions_cache_path: PathBuf,
     pub meta_cache_path: PathBuf,
     pub embedded_cf_api_key: String,
@@ -99,7 +98,6 @@ impl AppState {
         let default_mc_dir = base_dir.join("minecraft");
         let instances_dir = base_dir.join("instances");
         let config_path = base_dir.join("config.json");
-        let authlib_injector_path = base_dir.join("authlib-injector.jar");
         let versions_cache_path = base_dir.join("versions_cache.json");
         let meta_cache_path = base_dir.join("meta_cache.json");
         let _ = fs::create_dir_all(&base_dir);
@@ -138,7 +136,6 @@ impl AppState {
             default_mc_dir,
             instances_dir,
             config_path,
-            authlib_injector_path,
             versions_cache_path,
             meta_cache_path,
             embedded_cf_api_key,
@@ -337,13 +334,38 @@ impl AppState {
         uri
     }
 
-    pub fn get_active_account(&self) -> Value {
+    pub fn has_msa_account_cfg(cfg: &Value) -> bool {
+        cfg.get("accounts")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter().any(|a| {
+                    a.get("type").and_then(|v| v.as_str()) == Some("msa")
+                        && !a
+                            .get("uuid")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .trim()
+                            .is_empty()
+                })
+            })
+            .unwrap_or(false)
+    }
+
+    pub fn has_msa_account(&self) -> bool {
+        let cfg = self.config.read().unwrap();
+        Self::has_msa_account_cfg(&cfg)
+    }
+
+    pub fn get_active_account(&self) -> Option<Value> {
         let cfg = self.config.read().unwrap();
         let accs = cfg
             .get("accounts")
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
+        if accs.is_empty() {
+            return None;
+        }
         let active_id = cfg
             .get("active_account_id")
             .and_then(|v| v.as_str())
@@ -352,14 +374,6 @@ impl AppState {
             .find(|a| a.get("id").and_then(|v| v.as_str()) == Some(active_id))
             .or_else(|| accs.first())
             .cloned()
-            .unwrap_or_else(|| {
-                json!({
-                    "id": "offline:player",
-                    "type": "offline",
-                    "username": "Player",
-                    "uuid": ""
-                })
-            })
     }
 
     pub fn public_accounts(cfg: &Value) -> Value {
@@ -398,25 +412,26 @@ impl AppState {
             .iter()
             .find(|a| a.get("id").and_then(|v| v.as_str()) == Some(active_id.as_str()))
             .or_else(|| accs.first())
-            .cloned()
-            .unwrap_or_else(|| json!({ "id": "offline:player", "username": "Player" }));
+            .cloned();
         let profiles: Vec<Value> = accs
             .iter()
             .filter_map(|a| a.get("username").and_then(|u| u.as_str()))
             .map(|u| Value::String(u.to_string()))
             .collect();
         if let Some(obj) = cfg.as_object_mut() {
-            obj.insert(
-                "active_account_id".to_string(),
-                active
-                    .get("id")
-                    .cloned()
-                    .unwrap_or(json!("offline:player")),
-            );
-            obj.insert(
-                "username".to_string(),
-                active.get("username").cloned().unwrap_or(json!("Player")),
-            );
+            if let Some(acc) = active {
+                obj.insert(
+                    "active_account_id".to_string(),
+                    acc.get("id").cloned().unwrap_or(json!("")),
+                );
+                obj.insert(
+                    "username".to_string(),
+                    acc.get("username").cloned().unwrap_or(json!("")),
+                );
+            } else {
+                obj.insert("active_account_id".to_string(), json!(""));
+                obj.insert("username".to_string(), json!(""));
+            }
             obj.insert("profiles".to_string(), Value::Array(profiles));
         }
     }
@@ -461,15 +476,19 @@ impl AppState {
             });
         let ram_mb = (((raw_mb / 128.0).round() * 128.0) as i64).clamp(1024, 16384);
         let active_acc = self.get_active_account();
+        let has_msa = Self::has_msa_account_cfg(&cfg);
+        let has_active = active_acc.is_some();
         let mc_dir = self.get_mc_dir().to_string_lossy().to_string();
         let versions = self.versions.read().unwrap().clone();
 
         json!({
-            "username": active_acc.get("username").and_then(|v| v.as_str()).unwrap_or("Player"),
-            "active_account_id": active_acc.get("id").and_then(|v| v.as_str()).unwrap_or("offline:player"),
-            "active_account_type": active_acc.get("type").and_then(|v| v.as_str()).unwrap_or("offline"),
+            "username": active_acc.as_ref().and_then(|a| a.get("username")).and_then(|v| v.as_str()).unwrap_or(""),
+            "active_account_id": active_acc.as_ref().and_then(|a| a.get("id")).and_then(|v| v.as_str()).unwrap_or(""),
+            "active_account_type": active_acc.as_ref().and_then(|a| a.get("type")).and_then(|v| v.as_str()).unwrap_or(""),
+            "has_msa_account": has_msa,
+            "has_active_account": has_active,
             "accounts": Self::public_accounts(&cfg),
-            "profiles": cfg.get("profiles").cloned().unwrap_or(json!(["Player"])),
+            "profiles": cfg.get("profiles").cloned().unwrap_or(json!([])),
             "ram_mb": ram_mb,
             "ram_gb": ((ram_mb as f64 / 1024.0) * 100.0).round() / 100.0,
             "java_path": cfg.get("java_path").and_then(|v| v.as_str()).unwrap_or(""),
@@ -626,41 +645,13 @@ fn load_config(config_path: &Path, default_mc_dir: &Path) -> Value {
         }
     }
 
-    // Normalize accounts
-    let cur_user = cfg
-        .get("username")
-        .and_then(|v| v.as_str())
-        .unwrap_or("Player")
-        .trim()
-        .to_string();
-    let cur_user = if cur_user.is_empty() {
-        "Player".to_string()
-    } else {
-        cur_user
-    };
-    let mut profs: Vec<String> = cfg
-        .get("profiles")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| x.as_str().map(|s| s.trim().to_string()))
-                .filter(|s| !s.is_empty())
-                .collect()
-        })
-        .unwrap_or_default();
-    if !profs.iter().any(|p| p == &cur_user) {
-        profs.insert(0, cur_user.clone());
-    }
-
-    let mut accounts: Vec<Value> = Vec::new();
+    // Normalize accounts (Mojang-compliant: Microsoft accounts + offline only if an MSA account exists; drop unsupported account types)
+    let mut msa_accounts: Vec<Value> = Vec::new();
+    let mut offline_accounts: Vec<Value> = Vec::new();
     let mut seen_ids = std::collections::HashSet::new();
     if let Some(raw_accs) = cfg.get("accounts").and_then(|v| v.as_array()) {
         for a in raw_accs {
-            let atype = if a.get("type").and_then(|v| v.as_str()) == Some("elyby") {
-                "elyby"
-            } else {
-                "offline"
-            };
+            let atype = a.get("type").and_then(|v| v.as_str()).unwrap_or("");
             let uname = a
                 .get("username")
                 .and_then(|v| v.as_str())
@@ -670,40 +661,32 @@ fn load_config(config_path: &Path, default_mc_dir: &Path) -> Value {
             if uname.is_empty() {
                 continue;
             }
-            if atype == "elyby" {
+            if atype == "msa" {
                 let uid = format_mc_uuid(a.get("uuid").and_then(|v| v.as_str()).unwrap_or(""));
-                let aid = a
-                    .get("id")
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.to_string())
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| {
-                        format!(
-                            "elyby:{}",
-                            if uid.is_empty() {
-                                uname.to_lowercase()
-                            } else {
-                                uid.clone()
-                            }
-                        )
-                    });
+                if uid.is_empty() {
+                    continue;
+                }
+                let aid = format!("msa:{}", uid);
                 if !seen_ids.insert(aid.clone()) {
                     continue;
                 }
-                accounts.push(json!({
+                msa_accounts.push(json!({
                     "id": aid,
-                    "type": "elyby",
+                    "type": "msa",
                     "username": uname,
                     "uuid": uid,
                     "access_token": a.get("access_token").and_then(|v| v.as_str()).unwrap_or(""),
-                    "client_token": a.get("client_token").and_then(|v| v.as_str()).unwrap_or("")
+                    "refresh_token": a.get("refresh_token").and_then(|v| v.as_str()).unwrap_or(""),
+                    "expires_at": a.get("expires_at").and_then(|v| v.as_i64()).unwrap_or(0),
+                    "skin_url": a.get("skin_url").and_then(|v| v.as_str()).unwrap_or(""),
+                    "skin_variant": a.get("skin_variant").and_then(|v| v.as_str()).unwrap_or("classic")
                 }));
-            } else {
+            } else if atype == "offline" {
                 let aid = format!("offline:{}", uname.to_lowercase());
                 if !seen_ids.insert(aid.clone()) {
                     continue;
                 }
-                accounts.push(json!({
+                offline_accounts.push(json!({
                     "id": aid,
                     "type": "offline",
                     "username": uname,
@@ -713,31 +696,9 @@ fn load_config(config_path: &Path, default_mc_dir: &Path) -> Value {
         }
     }
 
-    for p in &profs {
-        let aid = format!("offline:{}", p.to_lowercase());
-        let has_user = accounts.iter().any(|x| {
-            x.get("username")
-                .and_then(|u| u.as_str())
-                .map(|u| u.eq_ignore_ascii_case(p))
-                .unwrap_or(false)
-        });
-        if !seen_ids.contains(&aid) && !has_user {
-            seen_ids.insert(aid.clone());
-            accounts.push(json!({
-                "id": aid,
-                "type": "offline",
-                "username": p,
-                "uuid": ""
-            }));
-        }
-    }
-    if accounts.is_empty() {
-        accounts.push(json!({
-            "id": "offline:player",
-            "type": "offline",
-            "username": "Player",
-            "uuid": ""
-        }));
+    let mut accounts: Vec<Value> = msa_accounts;
+    if !accounts.is_empty() {
+        accounts.extend(offline_accounts);
     }
 
     let mut active_id = cfg
@@ -745,21 +706,16 @@ fn load_config(config_path: &Path, default_mc_dir: &Path) -> Value {
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    if !accounts
+    if accounts.is_empty() {
+        active_id.clear();
+    } else if !accounts
         .iter()
         .any(|x| x.get("id").and_then(|v| v.as_str()) == Some(active_id.as_str()))
     {
         active_id = accounts
-            .iter()
-            .find(|x| {
-                x.get("username")
-                    .and_then(|v| v.as_str())
-                    .map(|u| u.eq_ignore_ascii_case(&cur_user))
-                    .unwrap_or(false)
-            })
-            .or_else(|| accounts.first())
+            .first()
             .and_then(|x| x.get("id").and_then(|v| v.as_str()))
-            .unwrap_or("offline:player")
+            .unwrap_or("")
             .to_string();
     }
 

@@ -191,10 +191,11 @@ async fn api_dispatch(
         "add_profile" => accounts::add_profile(&st, &arg_str(&args, 0)),
         "delete_account" => accounts::delete_account(&st, &arg_str(&args, 0)).await,
         "delete_profile" => accounts::delete_profile(&st, &arg_str(&args, 0)).await,
-        "elyby_login" => {
-            accounts::elyby_login(&st, &arg_str(&args, 0), &arg_str(&args, 1), &arg_str(&args, 2))
-                .await
-        }
+        "ms_auth_browser_start" => accounts::ms_auth_browser_start(st.clone()).await,
+        "ms_auth_browser_poll" => accounts::ms_auth_browser_poll(&st, &arg_str(&args, 0)),
+        "ms_auth_browser_cancel" => accounts::ms_auth_browser_cancel(),
+        "ms_auth_start" => accounts::ms_auth_start(&st).await,
+        "ms_auth_poll" => accounts::ms_auth_poll(&st, &arg_str(&args, 0)).await,
         "get_skin_texture" => {
             let at = arg_opt_str(&args, 1);
             accounts::get_skin_texture(&st, &arg_str(&args, 0), at.as_deref()).await

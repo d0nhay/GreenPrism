@@ -21,7 +21,7 @@ Fast, lightweight Minecraft launcher for Windows built with Rust and Tauri. One 
 - **Mods and modpacks:** search and install directly from Modrinth and CurseForge (mods, resource packs, shaders, data packs, and modpacks). Pulls required dependencies automatically and updates mods in one click.
 - **Import & export:** drag and drop a `.mrpack`, a CurseForge archive, or a plain `.zip` with mods right into the window. Exporting your own pack to `.mrpack` is just as easy.
 - **Crash help:** when the game crashes, the launcher reads the log and tells you what went wrong (low RAM, wrong Java, missing dependency, or a broken mod), lets you disable the culprit mod, or upload the log to `mclo.gs`.
-- **Accounts & skins:** offline profiles and Ely.by login (with 2FA and skins), plus a built-in 3D skin preview.
+- **Accounts & skins:** official Microsoft OAuth 2.0 login for licensed Minecraft: Java Edition, offline profiles (available after signing in with Microsoft), and a built-in 3D skin preview.
 - **Nice extras:** instance cloning, `.zip` world backups, screenshot gallery with clipboard copy, live server status ping, and per-instance RAM / Java / window resolution settings.
 - **Customization:** multiple themes, custom backgrounds (including GIFs) with blur and dim sliders, and Discord Rich Presence.
 
@@ -48,10 +48,10 @@ Release builds have CurseForge search working out of the box. If you build from 
 
 All instances, settings, and game files are stored in `%USERPROFILE%\.greenprism_launcher`.
 
-## License
+## License & Privacy
 
-[MIT](LICENSE)
+[MIT](LICENSE) · [Privacy Policy](PRIVACY.md)
 
 ---
 
-*Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.*
+**NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**

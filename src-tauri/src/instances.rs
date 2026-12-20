@@ -84,6 +84,7 @@ pub fn save_settings(
 
     {
         let mut cfg = state.config.write().unwrap();
+        let has_msa = AppState::has_msa_account_cfg(&cfg);
         let active_id = cfg
             .get("active_account_id")
             .and_then(|v| v.as_str())
@@ -94,26 +95,25 @@ pub fn save_settings(
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        let active_pos = accs
+        let active_opt = accs
             .iter()
-            .position(|a| a.get("id").and_then(|v| v.as_str()) == Some(active_id.as_str()))
-            .unwrap_or(0);
-        let is_ely = accs
-            .get(active_pos)
+            .position(|a| a.get("id").and_then(|v| v.as_str()) == Some(active_id.as_str()));
+        let is_offline_active = active_opt
+            .and_then(|pos| accs.get(pos))
             .and_then(|a| a.get("type").and_then(|v| v.as_str()))
-            == Some("elyby");
-        let active_uname = accs
-            .get(active_pos)
-            .and_then(|a| a.get("username").and_then(|v| v.as_str()))
-            .unwrap_or("Player")
-            .to_string();
-        let clean_user = if username.trim().is_empty() {
-            active_uname.clone()
-        } else {
-            username.trim().to_string()
-        };
+            == Some("offline");
 
-        if !is_ely {
+        if has_msa && is_offline_active {
+            let active_uname = active_opt
+                .and_then(|pos| accs.get(pos))
+                .and_then(|a| a.get("username").and_then(|v| v.as_str()))
+                .unwrap_or("Player")
+                .to_string();
+            let clean_user = if username.trim().is_empty() {
+                active_uname
+            } else {
+                username.trim().to_string()
+            };
             let aid = format!("offline:{}", clean_user.to_lowercase());
             if let Some(ex_pos) = accs
                 .iter()

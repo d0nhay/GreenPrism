@@ -1871,7 +1871,7 @@
   }
   .profile-row:hover { border-color: var(--border-strong); background: var(--bg-card-hover); }
   .profile-row.active { border-color: var(--accent); background: var(--accent-dim); }
-  .tag-elyby {
+  .tag-msa {
     color: #34d399;
     background: rgba(16, 185, 129, 0.16);
     border: 1px solid rgba(16, 185, 129, 0.38);
@@ -1881,24 +1881,50 @@
     background: rgba(255,255,255,0.05);
     border: 1px solid var(--border);
   }
-  .online-dot.elyby {
+  .online-dot.msa {
     background: #10b981;
     box-shadow: 0 0 8px rgba(16, 185, 129, 0.85);
   }
-  .ely-form-card {
-    display: flex; flex-direction: column; gap: 8px;
-    padding: 11px; border-radius: 12px;
+  .msa-auth-card {
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 12px; border-radius: 12px;
     background: var(--bg-input); border: 1px solid var(--border);
   }
-  .ely-help-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    font-size: 11.5px; color: var(--muted);
+  .msa-code-box {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 10px;
+    background: rgba(0, 0, 0, 0.28); border: 1px dashed var(--accent);
+    cursor: pointer; transition: background 0.15s ease;
   }
-  .ely-link-btn {
-    border: none; background: transparent; color: #34d399;
-    font-size: 11.5px; font-weight: 700; cursor: pointer; padding: 0;
+  .msa-code-box:hover { background: var(--accent-dim); }
+  .msa-code-val {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 20px; font-weight: 800; letter-spacing: 2.5px;
+    color: var(--accent); user-select: all;
   }
-  .ely-link-btn:hover { text-decoration: underline; }
+  .msa-status-line {
+    font-size: 11.5px; color: var(--muted); line-height: 1.4;
+  }
+  .msa-status-line.is-error { color: #f87171; }
+  .msa-alt-link {
+    background: none; border: none; padding: 2px 0 0; margin: 0 auto;
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    cursor: pointer; transition: color 0.15s ease;
+  }
+  .msa-alt-link:hover { color: var(--text); text-decoration: underline; }
+  .offline-locked-box {
+    padding: 11px 12px; border-radius: 11px;
+    background: var(--bg-input); border: 1px solid var(--border);
+    font-size: 12px; color: var(--muted); line-height: 1.45;
+  }
+  .mojang-disclaimer {
+    margin-top: 12px;
+    font-size: 10.5px;
+    letter-spacing: 0.3px;
+    color: var(--muted);
+    opacity: 0.72;
+    text-align: center;
+  }
   .acc-head-pixel { image-rendering: pixelated; }
   .lightbox-img {
     max-width: 82vw;
@@ -2496,15 +2522,19 @@
     height: 100%;
     display: block;
   }
+  .skin3d-top-bar {
+    position: absolute; top: 9px; left: 10px; right: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    z-index: 5; pointer-events: none;
+  }
   .skin3d-hint {
-    position: absolute; top: 9px; left: 10px;
+    flex: 0 1 auto; min-width: 0;
     font-size: 10.5px; font-weight: 700; color: var(--muted);
     background: rgba(0,0,0,0.45); padding: 3px 8px; border-radius: 99px;
-    pointer-events: none; z-index: 4;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .skin3d-top-right {
-    position: absolute; top: 9px; right: 10px;
-    display: flex; gap: 4px; z-index: 5;
+    display: flex; gap: 4px; flex-shrink: 0; pointer-events: auto;
   }
   .skin3d-top-right button, .skin3d-controls button {
     border: 1px solid var(--border); background: rgba(16,18,24,0.82);
@@ -3235,12 +3265,12 @@
         <!-- Вкладка 2: Игра и Java -->
         <div id="settingsPane-game" class="settings-pane">
           <div class="field">
-            <label>Никнейм <span style="color:var(--muted);font-weight:400;">(для Ely.by настраивается в окне профилей)</span></label>
+            <label>Аккаунт / никнейм <span style="color:var(--muted);font-weight:400;">(настраивается в окне профилей)</span></label>
             <div class="path-row">
-              <input id="setNick" class="input" oninput="autoSaveSettings(false)" onblur="autoSaveSettings(true)" />
-              <button type="button" class="btn btn-ghost" onclick="openProfileModal()">Профили / Ely.by</button>
+              <input id="setNick" class="input" placeholder="Войдите через Microsoft" oninput="autoSaveSettings(false)" onblur="autoSaveSettings(true)" />
+              <button type="button" class="btn btn-ghost" onclick="openProfileModal()">Профили / Microsoft</button>
             </div>
-            <div id="elyNickHint" style="display:none;margin-top:6px;font-size:12px;color:#34d399;font-weight:650;">Активен аккаунт Ely.by — скин и авторизация подключены.</div>
+            <div id="msaNickHint" style="display:none;margin-top:6px;font-size:12px;color:#34d399;font-weight:650;">Активен лицензионный аккаунт Microsoft — скин и авторизация подключены.</div>
           </div>
 
           <div class="field">
@@ -3338,10 +3368,13 @@
                 <div style="font-size:12px;color:var(--muted);margin-top:3px;">Rust + Tauri v2 • Modrinth &amp; CurseForge</div>
               </div>
             </div>
-            <button type="button" class="btn btn-ghost" onclick="openLauncherGitHub()">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              GitHub
-            </button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost" onclick="openLauncherPrivacy()">Privacy Policy</button>
+              <button type="button" class="btn btn-ghost" onclick="openLauncherGitHub()">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                GitHub
+              </button>
+            </div>
           </div>
 
           <div class="update-card" id="updateStatusCard">
@@ -3366,6 +3399,8 @@
             </div>
             <div class="update-notes" id="updateNotesBox"></div>
           </div>
+
+          <div class="mojang-disclaimer">NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</div>
         </div>
       </div>
     </section>
@@ -3556,10 +3591,12 @@
     <div class="modal-body">
       <div class="profile-studio-grid">
         <div class="skin3d-stage" id="skin3dStage">
-          <div class="skin3d-hint">ЛКМ — вращение • Колёсико — масштаб</div>
-          <div class="skin3d-top-right">
-            <button id="sModelBtn" title="Переключить руки: Steve (4px) / Alex (3px)" onclick="toggleSkinModel()">Steve</button>
-            <button title="Примерить локальный .png скин" onclick="pickLocalSkin()">.PNG</button>
+          <div class="skin3d-top-bar">
+            <div class="skin3d-hint" title="ЛКМ — вращение • Колёсико — масштаб">ЛКМ — вращение • Зум</div>
+            <div class="skin3d-top-right">
+              <button id="sModelBtn" title="Переключить руки: Steve (4px) / Alex (3px)" onclick="toggleSkinModel()">Steve</button>
+              <button title="Примерить локальный .png скин" onclick="pickLocalSkin()">.PNG</button>
+            </div>
           </div>
           <canvas id="skin3dCanvas"></canvas>
           <div class="skin3d-controls">
@@ -3573,27 +3610,50 @@
 
         <div style="display:flex;flex-direction:column;gap:10px;min-width:0;">
           <div class="modal-tabs" id="profileAuthTabs" style="margin-bottom:0;">
-            <button type="button" class="modal-tab-btn active" data-atab="offline" onclick="setProfileAuthTab('offline')">Оффлайн</button>
-            <button type="button" class="modal-tab-btn" data-atab="elyby" onclick="setProfileAuthTab('elyby')">Ely.by (скины)</button>
+            <button type="button" class="modal-tab-btn active" data-atab="msa" onclick="setProfileAuthTab('msa')">Microsoft (лицензия)</button>
+            <button type="button" class="modal-tab-btn" data-atab="offline" onclick="setProfileAuthTab('offline')">Оффлайн</button>
           </div>
 
-          <div id="authPaneOffline" style="display:flex;gap:8px;">
-            <input id="newProfileNick" class="input" style="flex:1;" placeholder="Новый оффлайн никнейм..." onkeydown="if(event.key==='Enter') addNewProfile()" />
-            <button class="btn btn-primary" onclick="addNewProfile()">Добавить</button>
-          </div>
-
-          <div id="authPaneElyby" class="ely-form-card" style="display:none;">
-            <input id="elyLoginInput" class="input" placeholder="Email или никнейм Ely.by" autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('elyPassInput').focus()" />
-            <input id="elyPassInput" type="password" class="input" placeholder="Пароль от Ely.by" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitElybyLogin()" />
-            <input id="elyTotpInput" class="input" style="display:none;" placeholder="Код 2FA (6 цифр из приложения)" maxlength="8" onkeydown="if(event.key==='Enter') submitElybyLogin()" />
-            <div class="ely-help-row">
-              <span>Пароль не сохраняется, только токен</span>
-              <button type="button" class="ely-link-btn" onclick="window.pywebview.api.open_url('https://ely.by')">Сайт Ely.by ↗</button>
+          <div id="authPaneMsa" class="msa-auth-card">
+            <div id="msAuthIdle" style="display:flex;flex-direction:column;gap:9px;">
+              <div style="font-size:12px;color:var(--muted);line-height:1.45;">
+                Официальный вход через сайт Microsoft (OAuth 2.0). Нажмите кнопку — откроется браузер, после подтверждения аккаунт добавится автоматически.
+              </div>
+              <button type="button" class="btn btn-primary" id="msStartBtn" style="width:100%;" onclick="startMsBrowserLogin()">Войти через Microsoft</button>
+              <button type="button" class="msa-alt-link" onclick="startMsLogin()">Или войти по коду (если браузер не перенаправляет)</button>
             </div>
-            <button type="button" class="btn btn-primary" id="elyLoginBtn" style="width:100%;" onclick="submitElybyLogin()">Войти через Ely.by</button>
+            <div id="msBrowserBox" style="display:none;flex-direction:column;gap:9px;">
+              <div class="msa-status-line" id="msBrowserStatus">Браузер открыт. Подтвердите вход в аккаунт Microsoft на сайте…</div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-primary" style="flex:1;" onclick="reopenMsBrowserUrl()">Открыть сайт снова</button>
+                <button type="button" class="btn btn-ghost" onclick="cancelMsLogin(false)">Отмена</button>
+              </div>
+            </div>
+            <div id="msDeviceBox" style="display:none;flex-direction:column;gap:9px;">
+              <div style="font-size:12px;color:var(--muted);">Введите этот код на сайте <b id="msVerifyHost" style="color:var(--text);">microsoft.com/link</b>:</div>
+              <div class="msa-code-box" onclick="copyMsCode()" title="Нажмите, чтобы скопировать код">
+                <span class="msa-code-val" id="msDeviceCode">--------</span>
+                <span style="font-size:11px;font-weight:700;color:var(--muted);">Копировать</span>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-primary" style="flex:1;" onclick="openMsVerifyLink()">Скопировать и открыть сайт</button>
+                <button type="button" class="btn btn-ghost" onclick="cancelMsLogin(false)">Отмена</button>
+              </div>
+              <div class="msa-status-line" id="msDeviceStatus">Ожидание подтверждения входа в браузере…</div>
+            </div>
           </div>
 
-          <div id="profilesList" style="display:flex;flex-direction:column;gap:8px;max-height:218px;overflow-y:auto;"></div>
+          <div id="authPaneOffline" style="display:none;flex-direction:column;gap:8px;">
+            <div id="offlineLockedNotice" class="offline-locked-box">
+              Оффлайн-профили доступны после входа хотя бы в один лицензионный аккаунт Microsoft.
+            </div>
+            <div id="offlineAddForm" style="display:none;gap:8px;">
+              <input id="newProfileNick" class="input" style="flex:1;" placeholder="Новый оффлайн никнейм..." onkeydown="if(event.key==='Enter') addNewProfile()" />
+              <button class="btn btn-primary" onclick="addNewProfile()">Добавить</button>
+            </div>
+          </div>
+
+          <div id="profilesList" style="display:flex;flex-direction:column;gap:8px;max-height:208px;overflow-y:auto;"></div>
         </div>
       </div>
     </div>
@@ -4759,7 +4819,7 @@
     });
   }
 
-  const elyHeadCache = {};
+  const msaHeadCache = {};
 
   function extractHeadFromSkinUri(skinUri) {
     return new Promise((resolve) => {
@@ -4785,17 +4845,17 @@
     });
   }
 
-  async function resolveElyHead(username) {
+  async function resolveMsaHead(username) {
     const key = String(username || '').toLowerCase();
     if (!key) return '';
-    if (elyHeadCache[key]) return elyHeadCache[key];
+    if (msaHeadCache[key]) return msaHeadCache[key];
     if (!window.pywebview) return '';
     try {
-      const res = await window.pywebview.api.get_skin_texture(username, 'elyby');
+      const res = await window.pywebview.api.get_skin_texture(username, 'msa');
       if (res && res.ok && res.uri) {
         const head = await extractHeadFromSkinUri(res.uri);
         if (head) {
-          elyHeadCache[key] = head;
+          msaHeadCache[key] = head;
           return head;
         }
       }
@@ -4804,24 +4864,38 @@
   }
 
   async function updateProfileSkin(username, accountType) {
-    const clean = (username || 'Player').trim() || 'Player';
-    const isEly = accountType === 'elyby';
-    document.getElementById('accName').textContent = clean;
-    document.getElementById('accFallback').textContent = clean[0].toUpperCase();
-
+    const clean = (username || '').trim();
+    const isMsa = accountType === 'msa' && Boolean(clean);
     const dot = document.getElementById('accDot');
     const lbl = document.getElementById('accTypeLabel');
-    if (dot) dot.classList.toggle('elyby', isEly);
-    if (lbl) lbl.textContent = isEly ? 'Ely.by аккаунт' : 'Оффлайн-профиль';
-
     const img = document.getElementById('accSkinImg');
-    const cacheTag = `${isEly ? 'elyby' : 'offline'}:${clean}`;
+    const fb = document.getElementById('accFallback');
+
+    if (!clean) {
+      document.getElementById('accName').textContent = 'Войти в аккаунт';
+      if (fb) { fb.textContent = '?'; fb.style.display = 'grid'; }
+      if (dot) dot.classList.remove('msa');
+      if (lbl) lbl.textContent = 'Нажмите для входа';
+      if (img) {
+        img.dataset.loadedUser = '';
+        img.style.opacity = '0';
+        img.removeAttribute('src');
+      }
+      return;
+    }
+
+    document.getElementById('accName').textContent = clean;
+    if (fb) fb.textContent = clean[0].toUpperCase();
+    if (dot) dot.classList.toggle('msa', isMsa);
+    if (lbl) lbl.textContent = isMsa ? 'Microsoft (лицензия)' : 'Оффлайн-профиль';
+
+    const cacheTag = `${isMsa ? 'msa' : 'offline'}:${clean}`;
     if (img.dataset.loadedUser === cacheTag) return;
     img.dataset.loadedUser = cacheTag;
 
-    if (isEly) {
+    if (isMsa) {
       img.classList.add('acc-head-pixel');
-      const headUri = await resolveElyHead(clean);
+      const headUri = await resolveMsaHead(clean);
       if (img.dataset.loadedUser !== cacheTag) return;
       if (headUri) {
         img.src = headUri;
@@ -4834,17 +4908,34 @@
   }
 
   function renderAll() {
-    updateProfileSkin(state.username, state.active_account_type || 'offline');
+    updateProfileSkin(state.username || '', state.active_account_type || '');
 
     const nickEl = document.getElementById('setNick');
-    const elyHint = document.getElementById('elyNickHint');
-    const isElyActive = state.active_account_type === 'elyby';
-    if (nickEl && document.activeElement !== nickEl) nickEl.value = state.username;
+    const msaHint = document.getElementById('msaNickHint');
+    const hasMsa = Boolean(state.has_msa_account);
+    const hasActive = Boolean(state.has_active_account && state.username);
+    const isMsaActive = state.active_account_type === 'msa';
+    const canEditNick = hasMsa && state.active_account_type === 'offline';
+
+    if (nickEl && document.activeElement !== nickEl) nickEl.value = state.username || '';
     if (nickEl) {
-      nickEl.readOnly = isElyActive;
-      nickEl.style.opacity = isElyActive ? '0.72' : '1';
+      nickEl.readOnly = !canEditNick;
+      nickEl.style.opacity = canEditNick ? '1' : '0.72';
     }
-    if (elyHint) elyHint.style.display = isElyActive ? 'block' : 'none';
+    if (msaHint) {
+      if (!hasActive) {
+        msaHint.style.display = 'block';
+        msaHint.style.color = '#fbbf24';
+        msaHint.textContent = 'Войдите в лицензионный аккаунт Microsoft в окне профилей, чтобы запускать игру.';
+      } else if (isMsaActive) {
+        msaHint.style.display = 'block';
+        msaHint.style.color = '#34d399';
+        msaHint.textContent = 'Активен лицензионный аккаунт Microsoft — скин и авторизация подключены.';
+      } else {
+        msaHint.style.display = 'none';
+      }
+    }
+    syncOfflinePaneUI();
 
     const ramInp = document.getElementById('setRam');
     if (ramInp && document.activeElement !== ramInp) {
@@ -5815,73 +5906,84 @@
     else switchView('packs', detailInstId, detailTab);
   }
 
-  // ---------------- Профили (быстрое переключение) ----------------
+  // ---------------- Профили (Microsoft OAuth 2.0 + оффлайн при наличии лицензии) ----------------
+  let msAuthActive = false;
+  let msAuthMode = ''; // '' | 'browser' | 'device'
+  let msBrowserSessionId = '';
+  let msBrowserAuthUrl = '';
+  let msAuthDeviceCode = '';
+  let msAuthUserCode = '';
+  let msAuthVerifyUrl = 'https://www.microsoft.com/link';
+  let msAuthTimer = null;
+  let msAuthPollMs = 5000;
+
+  function syncOfflinePaneUI() {
+    const hasMsa = Boolean(state && state.has_msa_account);
+    const lock = document.getElementById('offlineLockedNotice');
+    const form = document.getElementById('offlineAddForm');
+    if (lock) lock.style.display = hasMsa ? 'none' : 'block';
+    if (form) form.style.display = hasMsa ? 'flex' : 'none';
+  }
+
   function setProfileAuthTab(tab) {
     document.querySelectorAll('#profileAuthTabs .modal-tab-btn').forEach(b =>
       b.classList.toggle('active', b.dataset.atab === tab)
     );
+    const msa = document.getElementById('authPaneMsa');
     const off = document.getElementById('authPaneOffline');
-    const ely = document.getElementById('authPaneElyby');
+    if (msa) msa.style.display = tab === 'msa' ? 'flex' : 'none';
     if (off) off.style.display = tab === 'offline' ? 'flex' : 'none';
-    if (ely) ely.style.display = tab === 'elyby' ? 'flex' : 'none';
+    syncOfflinePaneUI();
   }
 
   function openProfileModal() {
     renderProfilesList();
-    document.getElementById('newProfileNick').value = '';
-    const elLogin = document.getElementById('elyLoginInput');
-    const elPass = document.getElementById('elyPassInput');
-    const elTotp = document.getElementById('elyTotpInput');
-    if (elPass) elPass.value = '';
-    if (elTotp) { elTotp.value = ''; elTotp.style.display = 'none'; }
-    if (elLogin && !elLogin.value && state && state.active_account_type === 'elyby') {
-      elLogin.value = state.username || '';
-    }
-    setProfileAuthTab(state && state.active_account_type === 'elyby' ? 'elyby' : 'offline');
+    const nickInp = document.getElementById('newProfileNick');
+    if (nickInp) nickInp.value = '';
+    cancelMsLogin(true);
+    setProfileAuthTab(state && state.has_msa_account && state.active_account_type === 'offline' ? 'offline' : 'msa');
     document.getElementById('profileModal').classList.add('open');
-    startSkin3D(state.username, state.active_account_type || 'offline');
+    startSkin3D((state && state.username) || 'Steve', (state && state.active_account_type) || 'offline');
   }
   function closeProfileModal() {
+    cancelMsLogin(true);
     document.getElementById('profileModal').classList.remove('open');
     stopSkin3D();
   }
 
   function _getAccountsList() {
-    if (state && Array.isArray(state.accounts) && state.accounts.length) return state.accounts;
-    const profs = (state && state.profiles) || [(state && state.username) || 'Player'];
-    return profs.map(nick => ({
-      id: `offline:${nick.toLowerCase()}`,
-      type: 'offline',
-      username: nick,
-      active: nick === (state && state.username),
-    }));
+    if (state && Array.isArray(state.accounts)) return state.accounts;
+    return [];
   }
 
   function renderProfilesList() {
     const list = document.getElementById('profilesList');
     const accounts = _getAccountsList();
+    if (!accounts.length) {
+      list.innerHTML = `<div class="offline-locked-box" style="text-align:center;">Аккаунты не добавлены. Войдите через Microsoft выше.</div>`;
+      return;
+    }
     list.innerHTML = accounts.map((acc, idx) => {
-      const isEly = acc.type === 'elyby';
+      const isMsa = acc.type === 'msa';
       const active = Boolean(acc.active);
-      const cachedHead = isEly ? (elyHeadCache[acc.username.toLowerCase()] || '') : '';
+      const cachedHead = isMsa ? (msaHeadCache[acc.username.toLowerCase()] || '') : '';
       const imgSrc = cachedHead || `https://mc-heads.net/head/${encodeURIComponent(acc.username)}/36`;
       return `
         <div class="profile-row ${active ? 'active' : ''}" onclick="selectProfileByIdx(${idx})">
           <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <img id="profHead-${idx}" class="${isEly ? 'acc-head-pixel' : ''}" src="${imgSrc}" style="width:28px;height:28px;border-radius:6px;background:var(--bg-input);" onerror="this.style.visibility='hidden'" />
+            <img id="profHead-${idx}" class="${isMsa ? 'acc-head-pixel' : ''}" src="${imgSrc}" style="width:28px;height:28px;border-radius:6px;background:var(--bg-input);" onerror="this.style.visibility='hidden'" />
             <span style="font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(acc.username)}</span>
-            <span class="tag ${isEly ? 'tag-elyby' : 'tag-offline'}">${isEly ? 'Ely.by' : 'Оффлайн'}</span>
+            <span class="tag ${isMsa ? 'tag-msa' : 'tag-offline'}">${isMsa ? 'Microsoft' : 'Оффлайн'}</span>
             ${active ? `<span class="tag tag-ready">Активен</span>` : ''}
           </div>
-          ${accounts.length > 1 ? `<button class="btn btn-ghost btn-icon btn-danger" style="width:30px;height:30px;" title="${isEly ? 'Выйти из Ely.by' : 'Удалить профиль'}" onclick="event.stopPropagation();removeProfileByIdx(${idx})">✕</button>` : ''}
+          <button class="btn btn-ghost btn-icon btn-danger" style="width:30px;height:30px;" title="${isMsa ? 'Выйти из Microsoft' : 'Удалить профиль'}" onclick="event.stopPropagation();removeProfileByIdx(${idx})">✕</button>
         </div>
       `;
     }).join('');
 
-    // Асинхронно подгружаем настоящие головы скинов для Ely.by-аккаунтов
     accounts.forEach((acc, idx) => {
-      if (acc.type === 'elyby' && !elyHeadCache[acc.username.toLowerCase()]) {
-        resolveElyHead(acc.username).then(uri => {
+      if (acc.type === 'msa' && !msaHeadCache[acc.username.toLowerCase()]) {
+        resolveMsaHead(acc.username).then(uri => {
           const el = document.getElementById(`profHead-${idx}`);
           if (el && uri) {
             el.src = uri;
@@ -5899,8 +6001,8 @@
     state = await window.pywebview.api.switch_account(acc.id);
     renderAll();
     renderProfilesList();
-    loadSkin3DForUser(state.username, state.active_account_type || 'offline');
-    showToast(`Профиль: ${state.username}${state.active_account_type === 'elyby' ? ' (Ely.by)' : ''}`);
+    loadSkin3DForUser(state.username || 'Steve', state.active_account_type || 'offline');
+    showToast(`Профиль: ${state.username}${state.active_account_type === 'msa' ? ' (Microsoft)' : ''}`);
   }
 
   async function removeProfileByIdx(idx) {
@@ -5910,8 +6012,8 @@
     state = await window.pywebview.api.delete_account(acc.id);
     renderAll();
     renderProfilesList();
-    loadSkin3DForUser(state.username, state.active_account_type || 'offline');
-    showToast(acc.type === 'elyby' ? `Выход из Ely.by (${acc.username})` : `Профиль удалён: ${acc.username}`);
+    loadSkin3DForUser(state.username || 'Steve', state.active_account_type || 'offline');
+    showToast(acc.type === 'msa' ? `Выход из Microsoft (${acc.username})` : `Профиль удалён: ${acc.username}`);
   }
 
   async function addNewProfile() {
@@ -5926,38 +6028,256 @@
     showToast(`Добавлен профиль: ${state.username}`);
   }
 
-  async function submitElybyLogin() {
-    const login = document.getElementById('elyLoginInput').value;
-    const pass = document.getElementById('elyPassInput').value;
-    const totpEl = document.getElementById('elyTotpInput');
-    const totp = totpEl ? totpEl.value : '';
-    const btn = document.getElementById('elyLoginBtn');
+  function _setMsAuthStatus(msg, isError = false) {
+    const el = document.getElementById('msDeviceStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('is-error', Boolean(isError));
+  }
 
-    if (!login.trim() || !pass) {
-      showToast('Введи логин/email и пароль Ely.by', 'warn');
-      return;
+  function _setMsBrowserStatus(msg, isError = false) {
+    const el = document.getElementById('msBrowserStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function cancelMsLogin(silent = false) {
+    if (msAuthMode === 'browser' || msBrowserSessionId) {
+      if (window.pywebview && window.pywebview.api && window.pywebview.api.ms_auth_browser_cancel) {
+        window.pywebview.api.ms_auth_browser_cancel().catch(() => {});
+      }
     }
-    if (btn) { btn.disabled = true; btn.textContent = 'Вход в Ely.by...'; }
+    msAuthActive = false;
+    msAuthMode = '';
+    msBrowserSessionId = '';
+    msBrowserAuthUrl = '';
+    msAuthDeviceCode = '';
+    if (msAuthTimer) {
+      clearTimeout(msAuthTimer);
+      msAuthTimer = null;
+    }
+    const idle = document.getElementById('msAuthIdle');
+    const bBox = document.getElementById('msBrowserBox');
+    const dBox = document.getElementById('msDeviceBox');
+    const btn = document.getElementById('msStartBtn');
+    if (idle) idle.style.display = 'flex';
+    if (bBox) bBox.style.display = 'none';
+    if (dBox) dBox.style.display = 'none';
+    if (btn) { btn.disabled = false; btn.textContent = 'Войти через Microsoft'; }
+    if (!silent) {
+      _setMsBrowserStatus('Браузер открыт. Подтвердите вход в аккаунт Microsoft на сайте…', false);
+      _setMsAuthStatus('Ожидание подтверждения входа в браузере…', false);
+    }
+  }
+
+  function reopenMsBrowserUrl() {
+    if (msBrowserAuthUrl && window.pywebview && window.pywebview.api && window.pywebview.api.open_url) {
+      window.pywebview.api.open_url(msBrowserAuthUrl);
+    }
+  }
+
+  async function startMsBrowserLogin() {
+    if (msAuthActive) return;
+    const btn = document.getElementById('msStartBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Открытие браузера…'; }
     try {
-      const res = await window.pywebview.api.elyby_login(login, pass, totp);
+      const res = await window.pywebview.api.ms_auth_browser_start();
       if (!res || !res.ok) {
-        if (res && res.need_2fa && totpEl) {
-          totpEl.style.display = 'block';
-          totpEl.focus();
-        }
-        showToast((res && res.error) || 'Не удалось войти в Ely.by', 'warn');
+        showToast((res && res.error) || 'Не удалось начать вход через Microsoft', 'warn');
+        if (btn) { btn.disabled = false; btn.textContent = 'Войти через Microsoft'; }
         return;
       }
-      state = res.state;
-      delete elyHeadCache[(state.username || '').toLowerCase()];
-      document.getElementById('elyPassInput').value = '';
-      if (totpEl) { totpEl.value = ''; totpEl.style.display = 'none'; }
-      renderAll();
-      renderProfilesList();
-      loadSkin3DForUser(state.username, 'elyby');
-      showToast(`Вход через Ely.by выполнен: ${state.username}`);
-    } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Войти через Ely.by'; }
+      msAuthActive = true;
+      msAuthMode = 'browser';
+      msBrowserSessionId = res.session_id || '';
+      msBrowserAuthUrl = res.auth_url || '';
+
+      const idle = document.getElementById('msAuthIdle');
+      const bBox = document.getElementById('msBrowserBox');
+      const dBox = document.getElementById('msDeviceBox');
+      if (idle) idle.style.display = 'none';
+      if (dBox) dBox.style.display = 'none';
+      if (bBox) bBox.style.display = 'flex';
+      _setMsBrowserStatus(
+        res.opened
+          ? 'Браузер открыт. Подтвердите вход в аккаунт Microsoft…'
+          : 'Нажмите «Открыть сайт снова» и подтвердите вход в Microsoft…',
+        false
+      );
+
+      msAuthTimer = setTimeout(pollMsBrowserStep, 500);
+    } catch (_e) {
+      showToast('Ошибка запуска входа через Microsoft', 'warn');
+      if (btn) { btn.disabled = false; btn.textContent = 'Войти через Microsoft'; }
+    }
+  }
+
+  async function pollMsBrowserStep() {
+    if (!msAuthActive || msAuthMode !== 'browser' || !msBrowserSessionId) return;
+    try {
+      const res = await window.pywebview.api.ms_auth_browser_poll(msBrowserSessionId);
+      if (!msAuthActive || msAuthMode !== 'browser') return;
+
+      if (!res || res.status === 'pending') {
+        msAuthTimer = setTimeout(pollMsBrowserStep, 500);
+        return;
+      }
+      if (res.status === 'exchanging') {
+        _setMsBrowserStatus('Проверка лицензии Minecraft…', false);
+        msAuthTimer = setTimeout(pollMsBrowserStep, 400);
+        return;
+      }
+      if (res.ok && res.status === 'done') {
+        cancelMsLogin(true);
+        state = res.state;
+        delete msaHeadCache[(state.username || '').toLowerCase()];
+        renderAll();
+        renderProfilesList();
+        loadSkin3DForUser(state.username, 'msa');
+        showToast(`Вход через Microsoft выполнен: ${state.username}`);
+        return;
+      }
+
+      const msg = res.error || 'Не удалось завершить вход через Microsoft';
+      msAuthActive = false;
+      msAuthMode = '';
+      msBrowserSessionId = '';
+      _setMsBrowserStatus(msg, true);
+      showToast(msg, 'warn');
+      const btn = document.getElementById('msStartBtn');
+      if (btn) { btn.disabled = false; btn.textContent = 'Войти через Microsoft'; }
+      setTimeout(() => {
+        if (!msAuthActive) {
+          const idle = document.getElementById('msAuthIdle');
+          const bBox = document.getElementById('msBrowserBox');
+          if (idle && bBox && bBox.style.display !== 'none') {
+            idle.style.display = 'flex';
+            bBox.style.display = 'none';
+          }
+        }
+      }, 4500);
+    } catch (_e) {
+      if (msAuthActive && msAuthMode === 'browser') {
+        msAuthTimer = setTimeout(pollMsBrowserStep, 700);
+      }
+    }
+  }
+
+  async function copyMsCode() {
+    if (!msAuthUserCode) return;
+    try {
+      await navigator.clipboard.writeText(msAuthUserCode);
+      showToast(`Код скопирован: ${msAuthUserCode}`);
+    } catch (_e) {
+      showToast('Выделите код вручную и скопируйте', 'warn');
+    }
+  }
+
+  async function openMsVerifyLink() {
+    await copyMsCode();
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) {
+      window.pywebview.api.open_url(msAuthVerifyUrl || 'https://www.microsoft.com/link');
+    }
+  }
+
+  async function startMsLogin() {
+    if (msAuthActive) return;
+    const btn = document.getElementById('msStartBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Получение кода…'; }
+    try {
+      const res = await window.pywebview.api.ms_auth_start();
+      if (!res || !res.ok) {
+        showToast((res && res.error) || 'Не удалось начать вход через Microsoft', 'warn');
+        if (btn) { btn.disabled = false; btn.textContent = 'Войти через Microsoft'; }
+        return;
+      }
+      msAuthActive = true;
+      msAuthMode = 'device';
+      msAuthDeviceCode = res.device_code || '';
+      msAuthUserCode = res.user_code || '';
+      msAuthVerifyUrl = res.verification_uri || 'https://www.microsoft.com/link';
+      msAuthPollMs = Math.max(2500, (Number(res.interval) || 5) * 1000);
+
+      const codeEl = document.getElementById('msDeviceCode');
+      const hostEl = document.getElementById('msVerifyHost');
+      const idle = document.getElementById('msAuthIdle');
+      const bBox = document.getElementById('msBrowserBox');
+      const box = document.getElementById('msDeviceBox');
+      if (codeEl) codeEl.textContent = msAuthUserCode;
+      if (hostEl) hostEl.textContent = msAuthVerifyUrl.replace(/^https?:\/\//i, '');
+      if (idle) idle.style.display = 'none';
+      if (bBox) bBox.style.display = 'none';
+      if (box) box.style.display = 'flex';
+      _setMsAuthStatus('Код скопирован? Нажмите «Скопировать и открыть сайт» и подтвердите вход.', false);
+
+      try {
+        await navigator.clipboard.writeText(msAuthUserCode);
+        showToast(`Код скопирован: ${msAuthUserCode}`);
+      } catch (_e) {}
+
+      msAuthTimer = setTimeout(pollMsLoginStep, msAuthPollMs);
+    } catch (_e) {
+      showToast('Ошибка соединения с Microsoft', 'warn');
+      if (btn) { btn.disabled = false; btn.textContent = 'Войти через Microsoft'; }
+    }
+  }
+
+  async function pollMsLoginStep() {
+    if (!msAuthActive || msAuthMode !== 'device' || !msAuthDeviceCode) return;
+    try {
+      const res = await window.pywebview.api.ms_auth_poll(msAuthDeviceCode);
+      if (!msAuthActive || msAuthMode !== 'device') return;
+
+      if (!res) {
+        msAuthTimer = setTimeout(pollMsLoginStep, msAuthPollMs);
+        return;
+      }
+      if (res.status === 'pending') {
+        _setMsAuthStatus('Ожидание подтверждения входа в браузере…', false);
+        msAuthTimer = setTimeout(pollMsLoginStep, msAuthPollMs);
+        return;
+      }
+      if (res.status === 'slow_down') {
+        msAuthPollMs = Math.min(15000, msAuthPollMs + 3000);
+        msAuthTimer = setTimeout(pollMsLoginStep, msAuthPollMs);
+        return;
+      }
+      if (res.ok && res.status === 'done') {
+        cancelMsLogin(true);
+        state = res.state;
+        delete msaHeadCache[(state.username || '').toLowerCase()];
+        renderAll();
+        renderProfilesList();
+        loadSkin3DForUser(state.username, 'msa');
+        showToast(`Вход через Microsoft выполнен: ${state.username}`);
+        return;
+      }
+
+      // Error / expired / declined
+      const msg = res.error || 'Не удалось завершить вход через Microsoft';
+      msAuthActive = false;
+      msAuthMode = '';
+      msAuthDeviceCode = '';
+      _setMsAuthStatus(msg, true);
+      showToast(msg, 'warn');
+      const btn = document.getElementById('msStartBtn');
+      if (btn) { btn.disabled = false; btn.textContent = 'Войти через Microsoft'; }
+      setTimeout(() => {
+        if (!msAuthActive) {
+          const idle = document.getElementById('msAuthIdle');
+          const box = document.getElementById('msDeviceBox');
+          if (idle && box && box.style.display !== 'none') {
+            idle.style.display = 'flex';
+            box.style.display = 'none';
+          }
+        }
+      }, 4500);
+    } catch (_e) {
+      if (msAuthActive && msAuthMode === 'device') {
+        _setMsAuthStatus('Сбой сети, повторяю проверку…', false);
+        msAuthTimer = setTimeout(pollMsLoginStep, msAuthPollMs);
+      }
     }
   }
 
@@ -6572,6 +6892,12 @@
   function openLauncherGitHub() {
     if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) {
       window.pywebview.api.open_url('https://github.com/d0nhay/GreenPrism');
+    }
+  }
+
+  function openLauncherPrivacy() {
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) {
+      window.pywebview.api.open_url('https://github.com/d0nhay/GreenPrism/blob/main/PRIVACY.md');
     }
   }
 
