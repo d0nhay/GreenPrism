@@ -135,19 +135,19 @@
   }
 
   [data-theme="glass"] {
-    --bg-titlebar: rgba(14, 21, 38, 0.65);
-    --bg-sidebar: rgba(13, 20, 36, 0.70);
-    --bg-main: #0c1222;
-    --bg-card: rgba(255, 255, 255, 0.05);
-    --bg-card-solid: #131c31;
-    --bg-card-hover: rgba(255, 255, 255, 0.09);
-    --bg-input: rgba(11, 17, 32, 0.65);
-    --border: rgba(255, 255, 255, 0.16);
-    --border-strong: rgba(255, 255, 255, 0.28);
+    --bg-titlebar: rgba(10, 18, 34, 0.48);
+    --bg-sidebar: rgba(10, 18, 34, 0.44);
+    --bg-main: #070c17;
+    --bg-card: rgba(18, 30, 54, 0.38);
+    --bg-card-solid: #101a2e;
+    --bg-card-hover: rgba(26, 42, 72, 0.52);
+    --bg-input: rgba(8, 14, 28, 0.48);
+    --border: rgba(255, 255, 255, 0.06);
+    --border-strong: rgba(255, 255, 255, 0.14);
     --accent: #38bdf8;
     --accent-hover: #7dd3fc;
-    --accent-dim: rgba(56, 189, 248, 0.16);
-    --accent-glow: rgba(56, 189, 248, 0.28);
+    --accent-dim: rgba(56, 189, 248, 0.15);
+    --accent-glow: rgba(56, 189, 248, 0.24);
     --accent-text: #041421;
     --orange: #f16436;
     --orange-hover: #de562a;
@@ -416,6 +416,7 @@
     display: grid; place-items: center; color: var(--accent); overflow: hidden;
   }
   .cmd-item-ico svg { width: 15px; height: 15px; stroke: currentColor; }
+  .cmd-item-ico svg.gp-ico { width: 20px; height: 20px; stroke: none; }
   .cmd-item-ico img { width: 100%; height: 100%; object-fit: cover; }
   .cmd-item-title { font-size: 13.2px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cmd-item-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -439,17 +440,10 @@
     position: relative;
   }
 
-  /* Ambient Dynamic Top Glow */
+  /* Ambient Dynamic Top Glow (disabled) */
   .ambient-layer {
-    position: fixed;
-    top: 46px; left: 244px; right: 0; height: 340px;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 1;
-    transition: opacity 0.4s ease, background 0.6s ease;
-    background: radial-gradient(ellipse 68% 78% at 24% -12%, var(--ambient-color, var(--accent-glow)), transparent 72%);
+    display: none !important;
   }
-  body.no-glow .ambient-layer { opacity: 0; }
   body.is-max { border: none; }
 
   /* ---------------- Custom Launcher Background Layer ---------------- */
@@ -552,12 +546,56 @@
     -webkit-backdrop-filter: blur(8px);
   }
 
-  /* ================= Apple Liquid Glass Theme Styling ================= */
+  /* ================= Liquid Glass Theme Styling ================= */
+  .glass-mesh-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  [data-theme="glass"] body:not(.has-custom-bg) .glass-mesh-bg {
+    display: block;
+  }
+  .glass-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(110px);
+    -webkit-filter: blur(110px);
+    pointer-events: none;
+    will-change: transform;
+  }
+  .glass-blob-1 {
+    width: 62vw;
+    height: 62vw;
+    max-width: 780px;
+    max-height: 780px;
+    top: -22%;
+    left: -10%;
+    background: radial-gradient(circle, rgba(14, 165, 233, 0.26) 0%, rgba(16, 185, 129, 0.12) 45%, transparent 72%);
+  }
+  .glass-blob-2 {
+    width: 56vw;
+    height: 56vw;
+    max-width: 720px;
+    max-height: 720px;
+    bottom: -24%;
+    right: -8%;
+    background: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, rgba(6, 182, 212, 0.14) 48%, transparent 74%);
+  }
+  .glass-blob-3 {
+    width: 44vw;
+    height: 44vw;
+    max-width: 560px;
+    max-height: 560px;
+    top: 28%;
+    right: 22%;
+    background: radial-gradient(circle, rgba(30, 64, 175, 0.24) 0%, rgba(56, 189, 248, 0.08) 52%, transparent 76%);
+  }
+
   [data-theme="glass"] body:not(.has-custom-bg) {
-    background:
-      radial-gradient(ellipse 90% 60% at 15% -10%, rgba(56, 189, 248, 0.22) 0%, transparent 60%),
-      radial-gradient(ellipse 80% 55% at 90% 110%, rgba(30, 58, 138, 0.38) 0%, transparent 65%),
-      linear-gradient(135deg, #090e1a 0%, #0d1527 45%, #080d18 100%) !important;
+    background: linear-gradient(145deg, #060b14 0%, #091221 52%, #060d18 100%) !important;
     background-attachment: fixed !important;
   }
 
@@ -569,153 +607,149 @@
 
   /* Liquid Glass: Titlebar */
   [data-theme="glass"] .titlebar {
-    background: rgba(12, 19, 35, 0.62) !important;
-    backdrop-filter: blur(22px) saturate(180%) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 20px rgba(0, 0, 0, 0.3) !important;
+    background: rgba(10, 18, 34, 0.48) !important;
+    backdrop-filter: blur(16px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 20px rgba(0, 0, 0, 0.24) !important;
   }
 
   /* Liquid Glass: Sidebar */
   [data-theme="glass"] aside {
-    background: rgba(13, 20, 36, 0.65) !important;
-    backdrop-filter: blur(22px) saturate(180%) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.16) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+    background: rgba(10, 18, 34, 0.44) !important;
+    backdrop-filter: blur(16px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
   }
 
   /* Liquid Glass: Footer */
   [data-theme="glass"] footer {
-    background: rgba(12, 19, 35, 0.68) !important;
-    backdrop-filter: blur(22px) saturate(180%) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+    background: rgba(10, 18, 34, 0.50) !important;
+    backdrop-filter: blur(16px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
     border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 -8px 32px rgba(0, 0, 0, 0.35) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 -8px 28px rgba(0, 0, 0, 0.28) !important;
   }
 
-  /* Liquid Glass: Static Panels & Modals (heavy blur only on large static layers) */
+  /* Liquid Glass: Frosted panels, cards, rows, modals & dropdowns */
   [data-theme="glass"] .hero-card,
   [data-theme="glass"] .panel,
-  [data-theme="glass"] .modal {
-    backdrop-filter: blur(22px) saturate(180%) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.16) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 32px rgba(0, 0, 0, 0.35);
-  }
-
-  /* Liquid Glass: Scrolling cards & lightweight surfaces (no backdrop-filter for 60fps scroll) */
   [data-theme="glass"] .inst-card,
+  [data-theme="glass"] .inst-list-row,
   [data-theme="glass"] .inst-compact-row,
   [data-theme="glass"] .mod-card,
   [data-theme="glass"] .toggle-row,
   [data-theme="glass"] .ram-card,
-  [data-theme="glass"] .bg-settings-card {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    border: 1px solid rgba(255, 255, 255, 0.15) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 6px 22px rgba(0, 0, 0, 0.30);
+  [data-theme="glass"] .bg-settings-card,
+  [data-theme="glass"] .inst-hero-banner {
+    backdrop-filter: blur(16px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 8px 28px rgba(0, 0, 0, 0.28) !important;
+  }
+
+  [data-theme="glass"] .modal,
+  [data-theme="glass"] .gp-dropdown-portal {
+    backdrop-filter: blur(22px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+    background: rgba(12, 20, 38, 0.74) !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 24px 60px rgba(0, 0, 0, 0.52) !important;
   }
 
   [data-theme="glass"] .hero-card {
-    background: rgba(255, 255, 255, 0.05) !important;
+    background: rgba(18, 30, 54, 0.36) !important;
   }
   [data-theme="glass"] .hero-overlay {
-    background: linear-gradient(95deg, rgba(13,20,36,0.65) 0%, rgba(13,20,36,0.35) 55%, rgba(13,20,36,0.60) 100%) !important;
+    background: linear-gradient(95deg, rgba(8, 14, 28, 0.62) 0%, rgba(10, 18, 34, 0.32) 55%, rgba(8, 14, 28, 0.56) 100%) !important;
   }
 
   [data-theme="glass"] .panel {
-    background: rgba(14, 21, 38, 0.68) !important;
+    background: rgba(16, 26, 46, 0.40) !important;
   }
 
-  [data-theme="glass"] .modal {
-    background: rgba(14, 21, 38, 0.84) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 24px 64px rgba(0, 0, 0, 0.6) !important;
-  }
-
-  [data-theme="glass"] .inst-card {
-    background:
-      radial-gradient(ellipse 90% 65% at 50% -10%, rgba(56, 189, 248, 0.14) 0%, transparent 72%),
-      rgba(255, 255, 255, 0.05) !important;
-    transition: transform var(--ease), border-color var(--ease), box-shadow var(--ease), background var(--ease);
-  }
-  [data-theme="glass"] .inst-card:hover {
-    background:
-      radial-gradient(ellipse 90% 65% at 50% -10%, rgba(103, 232, 249, 0.22) 0%, transparent 72%),
-      rgba(255, 255, 255, 0.09) !important;
-    border-color: rgba(125, 211, 252, 0.45) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 36px rgba(0, 0, 0, 0.45), 0 0 24px rgba(56, 189, 248, 0.22) !important;
-  }
-
-  [data-theme="glass"] .inst-compact-row {
-    background: rgba(255, 255, 255, 0.04) !important;
-  }
-  [data-theme="glass"] .inst-compact-row:hover {
-    background: rgba(255, 255, 255, 0.08) !important;
-    border-color: rgba(125, 211, 252, 0.40) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 6px 20px rgba(0, 0, 0, 0.35) !important;
-  }
-
-  [data-theme="glass"] .mod-card {
-    background: rgba(255, 255, 255, 0.04) !important;
-  }
-  [data-theme="glass"] .mod-card:hover {
-    background: rgba(255, 255, 255, 0.08) !important;
-    border-color: rgba(125, 211, 252, 0.35) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 6px 20px rgba(0, 0, 0, 0.3) !important;
-  }
-
+  [data-theme="glass"] .inst-card,
+  [data-theme="glass"] .inst-list-row,
+  [data-theme="glass"] .inst-compact-row,
+  [data-theme="glass"] .mod-card,
   [data-theme="glass"] .toggle-row,
   [data-theme="glass"] .ram-card,
-  [data-theme="glass"] .bg-settings-card {
-    background: rgba(255, 255, 255, 0.04) !important;
+  [data-theme="glass"] .bg-settings-card,
+  [data-theme="glass"] .inst-hero-banner {
+    background: rgba(18, 30, 54, 0.36) !important;
+    transition: transform var(--ease), border-color var(--ease), box-shadow var(--ease), background var(--ease);
+  }
+
+  [data-theme="glass"] .inst-card-foot {
+    background: rgba(10, 17, 32, 0.46) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  [data-theme="glass"] .inst-card:hover,
+  [data-theme="glass"] .inst-list-row:hover,
+  [data-theme="glass"] .inst-compact-row:hover,
+  [data-theme="glass"] .mod-card:hover {
+    background: rgba(26, 42, 72, 0.50) !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+    border-top-color: rgba(255, 255, 255, 0.24) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 12px 32px rgba(0, 0, 0, 0.36) !important;
   }
 
   [data-theme="glass"] .input,
   [data-theme="glass"] select,
   [data-theme="glass"] textarea {
-    background: rgba(10, 16, 30, 0.65) !important;
-    border: 1px solid rgba(255, 255, 255, 0.16) !important;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    background: rgba(8, 14, 28, 0.50) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-top-color: rgba(255, 255, 255, 0.14) !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
     color: #f8fafc;
   }
   [data-theme="glass"] .input:focus,
   [data-theme="glass"] select:focus,
   [data-theme="glass"] textarea:focus {
-    border-color: #38bdf8 !important;
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22), inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+    border-color: rgba(56, 189, 248, 0.65) !important;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16), inset 0 1px 2px rgba(0, 0, 0, 0.28) !important;
   }
 
-  /* Liquid Glass Buttons */
-  [data-theme="glass"] .btn-primary {
-    background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%) !important;
+  /* Liquid Glass Buttons: crisp resting state, delicate glow only on hover */
+  [data-theme="glass"] .btn-primary,
+  [data-theme="glass"] .inst-poster-play {
+    background: linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%) !important;
     color: #03131e !important;
     font-weight: 750 !important;
-    border: 1px solid rgba(255, 255, 255, 0.35) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 18px rgba(56, 189, 248, 0.35) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-top-color: rgba(255, 255, 255, 0.38) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 2px 10px rgba(0, 0, 0, 0.26) !important;
     transition: all var(--ease);
   }
-  [data-theme="glass"] .btn-primary:hover {
-    background: linear-gradient(135deg, #7dd3fc 0%, #0369a1 100%) !important;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 24px rgba(56, 189, 248, 0.5) !important;
+  [data-theme="glass"] .btn-primary:hover,
+  [data-theme="glass"] .inst-poster-play:hover {
+    background: linear-gradient(135deg, #56ccf9 0%, #0284c7 100%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 6px 18px rgba(56, 189, 248, 0.26) !important;
     transform: translateY(-1px);
   }
 
   [data-theme="glass"] .btn-ghost {
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-top-color: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
   [data-theme="glass"] .btn-ghost:hover {
-    background: rgba(255, 255, 255, 0.13);
-    border-color: rgba(255, 255, 255, 0.30);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 14px rgba(0, 0, 0, 0.25);
+    background: rgba(255, 255, 255, 0.10);
+    border-color: rgba(255, 255, 255, 0.12);
+    border-top-color: rgba(255, 255, 255, 0.24);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 12px rgba(0, 0, 0, 0.22);
   }
 
-  /* Clear contrast for pills, tags and badges */
   [data-theme="glass"] .tag,
   [data-theme="glass"] .mod-installed-pill {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-top-color: rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 
   /* Background Controls in Settings */
@@ -895,41 +929,127 @@
 
   nav {
     position: relative;
-    display: flex; flex-direction: column; gap: 5px;
+    display: flex; flex-direction: column; gap: 2px;
+    flex-shrink: 0;
   }
+  .nav-group-label {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    opacity: 0.62;
+    padding: 11px 10px 4px;
+  }
+  .nav-group-label:first-of-type { padding-top: 2px; }
   .nav-indicator {
     position: absolute;
-    left: 0; right: 0; height: 42px;
-    border-radius: 11px;
+    left: 0; right: 0; top: 0; height: 36px;
+    border-radius: 9px;
     background: var(--accent-dim);
-    border: 1px solid rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.06);
     pointer-events: none;
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), height 0.14s ease, opacity 0.2s;
     z-index: 0;
   }
   .nav-indicator::before {
     content: "";
     position: absolute;
-    left: 0; top: 9px; bottom: 9px; width: 3.5px;
-    border-radius: 0 4px 4px 0;
+    left: 0; top: 8px; bottom: 8px; width: 3px;
+    border-radius: 0 3px 3px 0;
     background: var(--accent);
-    box-shadow: 0 0 12px var(--accent);
+    box-shadow: 0 0 10px var(--accent);
   }
 
   .nav-btn {
     position: relative; z-index: 1;
-    display: flex; align-items: center; gap: 12px;
-    height: 42px; padding: 0 14px;
-    border: none; border-radius: 11px;
+    display: flex; align-items: center; gap: 10px;
+    height: 36px; padding: 0 10px 0 12px;
+    border: none; border-radius: 9px;
     background: transparent; color: var(--muted);
-    font-size: 13.8px; font-weight: 650;
+    font-size: 13px; font-weight: 600;
     cursor: pointer; text-align: left;
-    transition: color var(--ease), background var(--ease), transform var(--ease);
+    transition: color var(--ease), background var(--ease);
   }
-  .nav-btn svg { width: 18px; height: 18px; stroke: currentColor; flex-shrink: 0; }
-  .nav-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
-  .nav-btn.active { color: var(--accent); }
+  .nav-btn svg { width: 16px; height: 16px; stroke: currentColor; flex-shrink: 0; opacity: 0.85; }
+  .nav-btn-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-count {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.06);
+  }
+  .nav-btn:hover { color: var(--text); background: rgba(255,255,255,0.045); }
+  .nav-btn.active { color: var(--text); font-weight: 650; }
+  .nav-btn.active svg { stroke: var(--accent); opacity: 1; }
+  .nav-btn.active .nav-count { color: var(--accent); background: var(--accent-dim); }
   .nav-btn.active:hover { background: transparent; }
+
+  /* Sidebar Quick-Launch Recent Instances */
+  .sb-recent-wrap {
+    margin-top: 10px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .sb-recent-list { display: flex; flex-direction: column; gap: 2px; }
+  .sb-recent-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 6px 0 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background var(--ease);
+  }
+  .sb-recent-item:hover { background: rgba(255,255,255,0.055); }
+  .sb-recent-ico {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .sb-recent-ico svg { width: 16px; height: 16px; }
+  .sb-recent-ico img { width: 100%; height: 100%; object-fit: cover; }
+  .sb-recent-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.2px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sb-recent-item:hover .sb-recent-name,
+  .sb-recent-item.is-running .sb-recent-name { color: var(--text); }
+  .sb-recent-play {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity var(--ease), background var(--ease);
+  }
+  .sb-recent-play svg { width: 11px; height: 11px; }
+  .sb-recent-item:hover .sb-recent-play,
+  .sb-recent-item.is-running .sb-recent-play { opacity: 1; }
+  .sb-recent-play:hover { background: var(--accent-dim); }
 
   /* 3D Skin Profile Card */
   .account-card {
@@ -1078,22 +1198,189 @@
 
   .inst-card {
     position: relative;
-    background:
-      radial-gradient(ellipse 90% 65% at 50% -10%, var(--card-glow, var(--accent-glow)) 0%, transparent 72%),
-      var(--bg-card);
+    background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: 13px;
     overflow: hidden;
-    display: flex; flex-direction: column;
-    justify-content: space-between;
+    display: flex;
+    flex-direction: column;
     transition: transform var(--ease), border-color var(--ease), box-shadow var(--ease);
     animation: cardPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .inst-card:hover {
-    transform: translateY(-4px);
-    border-color: var(--card-accent, var(--accent));
-    box-shadow: 0 14px 32px var(--card-glow, var(--accent-glow)), 0 6px 18px rgba(0,0,0,0.34);
+    transform: translateY(-2px);
+    border-color: var(--card-accent, var(--border-strong));
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
   }
+  .inst-poster {
+    position: relative;
+    height: 132px;
+    width: 100%;
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--bg-input);
+    border-bottom: 1px solid var(--border);
+  }
+  .inst-poster-media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    z-index: 0;
+    pointer-events: none;
+    transition: transform 250ms ease-out, filter 200ms ease-out;
+    will-change: transform;
+  }
+  .inst-poster.poster-square .inst-poster-media {
+    filter: blur(24px) saturate(135%) brightness(0.32);
+    transform: scale(1.25);
+  }
+  .inst-card:hover .inst-poster.poster-square .inst-poster-media {
+    transform: scale(1.32);
+  }
+  .inst-poster.poster-wide .inst-poster-media {
+    filter: none;
+    transform: scale(1);
+  }
+  .inst-card:hover .inst-poster.poster-wide .inst-poster-media {
+    transform: scale(1.06);
+  }
+  .inst-poster-art {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse 85% 95% at 50% 42%, var(--accent-dim) 0%, transparent 72%),
+      var(--bg-input);
+    transition: transform 250ms ease-out;
+  }
+  .inst-card:hover .inst-poster-art {
+    transform: scale(1.04);
+  }
+  .inst-poster-center {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .inst-poster.poster-wide .inst-poster-center {
+    display: none;
+  }
+  .inst-poster-emblem {
+    width: 62px;
+    height: 62px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: var(--bg-card-solid);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    transition: transform 250ms ease-out;
+  }
+  .inst-poster-emblem.is-svg {
+    background: rgba(12, 16, 22, 0.36);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .inst-card:hover .inst-poster-emblem {
+    transform: translateY(-1px) scale(1.04);
+  }
+  .inst-poster-emblem svg { width: 40px; height: 40px; }
+  .inst-poster-emblem img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .inst-poster-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0.05) 45%, rgba(0, 0, 0, 0.45) 100%);
+    pointer-events: none;
+  }
+  .inst-poster-top {
+    position: absolute;
+    top: 12px; left: 12px; right: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .inst-poster-loader {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px; border-radius: 7px;
+    background: rgba(12, 16, 22, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--text);
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 10.5px; font-weight: 700;
+  }
+  .inst-poster-loader img { width: 13px; height: 13px; }
+  .inst-poster-status {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px; border-radius: 7px;
+    font-size: 10.2px; font-weight: 700;
+    background: rgba(12, 16, 22, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--muted);
+  }
+  .inst-poster-status.is-ready {
+    color: var(--accent);
+  }
+  .inst-poster-status.is-ready::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+  .inst-poster-status.is-running {
+    background: rgba(12, 16, 22, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff;
+  }
+  .inst-poster-status.is-running::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #22c55e;
+    flex-shrink: 0;
+  }
+  .inst-poster-play {
+    position: absolute; right: 12px; bottom: 12px; z-index: 2;
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 28px; padding: 0 11px; border-radius: 8px;
+    border: none; background: var(--accent); color: var(--accent-text);
+    font-size: 11.5px; font-weight: 750; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
+    transition: background var(--ease), transform var(--ease), box-shadow var(--ease);
+  }
+  .inst-poster-play svg { width: 10px; height: 10px; }
+  .inst-poster-play:hover {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+  }
+  .inst-poster-play.is-running { background: #16a34a; color: #fff; }
+  .inst-card-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 11px 13px;
+  }
+  .inst-card-info { min-width: 0; flex: 1; cursor: pointer; }
+  .inst-card-meta {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 11px; color: var(--muted); margin-top: 2px;
+  }
+  .inst-card-util { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .inst-card-util .btn-icon { width: 30px; height: 30px; border-color: transparent; color: var(--muted); }
+  .inst-card-util .btn-icon:hover { border-color: var(--border-strong); color: var(--text); }
 
   .inst-cover-strip {
     height: 74px;
@@ -1145,7 +1432,7 @@
     transition: transform var(--ease);
   }
   .inst-card:hover .inst-badge { transform: scale(1.06); }
-  .inst-badge svg { width: 26px; height: 26px; }
+  .inst-badge svg { width: 38px; height: 38px; }
   .inst-custom-icon {
     width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit;
   }
@@ -1201,7 +1488,7 @@
     box-shadow: 0 10px 24px rgba(0,0,0,0.38);
   }
   .inst-hero-icon:hover { transform: scale(1.06); }
-  .inst-hero-icon svg { width: 34px; height: 34px; }
+  .inst-hero-icon svg { width: 48px; height: 48px; }
 
   .detail-toolbar {
     display: flex; align-items: center; justify-content: space-between;
@@ -1367,6 +1654,109 @@
   .mod-action { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .mod-action .btn-install { width: 124px; }
 
+  /* Browse & Modpacks view mode switcher (1 / 2 / 3 columns) */
+  .browse-view-pills { flex-shrink: 0; }
+  .browse-view-pills button svg { width: 15px; height: 15px; }
+
+  .mods-list.is-grid {
+    display: grid;
+    gap: 12px;
+    align-items: stretch;
+  }
+  .mods-list.is-grid.cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mods-list.is-grid.cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  @media (max-width: 1120px) {
+    .mods-list.is-grid.cols-3 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 720px) {
+    .mods-list.is-grid.cols-2,
+    .mods-list.is-grid.cols-3 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .mods-list.is-grid > .empty-box,
+  .mods-list.is-grid > .skeleton {
+    grid-column: 1 / -1;
+  }
+  .mods-list.is-grid .mod-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    align-items: start;
+    gap: 12px;
+    padding: 14px;
+    height: 100%;
+  }
+  .mods-list.is-grid .mod-info {
+    min-width: 0;
+  }
+  .mods-list.is-grid .mod-title-line {
+    gap: 5px 7px;
+  }
+  .mods-list.is-grid .mod-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .mods-list.is-grid .mod-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: normal;
+  }
+  .mods-list.is-grid .mod-installed-pill {
+    display: none !important;
+  }
+  .mods-list.is-grid .mod-action {
+    grid-column: 1 / -1;
+    align-self: end;
+    width: 100%;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    gap: 7px;
+  }
+  .mods-list.is-grid .mod-action .btn-install {
+    flex: 0 0 auto;
+    margin-left: auto;
+    width: 136px !important;
+    min-width: 0;
+    justify-content: center;
+  }
+  .mods-list.is-grid.cols-3 .mod-card {
+    padding: 12px;
+    gap: 10px;
+  }
+  .mods-list.is-grid.cols-3 .mod-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+  .mods-list.is-grid.cols-3 .mod-title {
+    font-size: 13.8px;
+  }
+  .mods-list.is-grid.cols-3 .mod-action .btn {
+    padding: 7px 9px;
+    font-size: 11.8px;
+  }
+  .mods-list.is-grid.cols-3 .mod-action .btn-install {
+    width: auto !important;
+    min-width: 112px;
+    padding: 7px 13px;
+  }
+  .mods-list.is-grid.cols-3 .mod-action .btn-icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
   .load-more-wrap { display: flex; justify-content: center; padding: 18px 0 8px; }
 
   .skeleton {
@@ -1396,7 +1786,7 @@
   /* Theme Cards (Modrinth-style preview + radio footer) */
   .theme-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
     gap: 12px;
   }
   .theme-card {
@@ -1615,18 +2005,46 @@
     color: var(--muted); display: grid; place-items: center;
     cursor: pointer; transition: all var(--ease);
   }
-  .icon-opt svg { width: 22px; height: 22px; }
+  svg.gp-ico { display: block; flex-shrink: 0; }
+  .icon-opt svg { width: 42px; height: 42px; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.32)); transition: transform var(--ease); }
   .icon-opt:hover { border-color: var(--border-strong); color: var(--text); transform: translateY(-2px); }
-  .icon-opt.active { background: rgba(255,255,255,0.08); transform: scale(1.05); }
+  .icon-opt:hover svg { transform: scale(1.08); }
+  .icon-opt.active { background: rgba(255,255,255,0.08); transform: scale(1.04); }
 
-  .color-row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .color-row { display: flex; align-items: center; gap: 9px; margin-top: 12px; flex-wrap: wrap; }
   .color-dot {
     width: 28px; height: 28px; border-radius: 50%;
     border: 2px solid transparent; cursor: pointer;
-    transition: transform 0.15s, border-color 0.15s;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    display: inline-grid; place-items: center; padding: 0; flex-shrink: 0;
   }
   .color-dot:hover { transform: scale(1.12); }
   .color-dot.active { border-color: #fff; transform: scale(1.14); }
+  .color-dot-auto {
+    background: var(--accent-dim);
+    border: 2px dashed var(--accent);
+    color: var(--accent);
+  }
+  .color-dot-auto.active {
+    border-style: solid;
+    border-color: #fff;
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .color-dot-auto svg { width: 14px; height: 14px; stroke: currentColor; }
+  .color-dot-custom {
+    position: relative;
+    background: var(--bg-input);
+    border: 1.5px dashed var(--border-strong);
+    color: var(--muted);
+    overflow: hidden;
+  }
+  .color-dot-custom:hover { border-color: var(--text); color: var(--text); }
+  .color-dot-custom.active { border-style: solid; border-color: #fff; color: #fff; }
+  .color-dot-custom svg { width: 13px; height: 13px; stroke: currentColor; pointer-events: none; position: relative; z-index: 1; }
+  .color-dot-custom input[type="color"] {
+    position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px);
+    opacity: 0; cursor: pointer; border: none; padding: 0;
+  }
 
   /* ---------------- Modern RAM Slider & Presets ---------------- */
   .ram-card {
@@ -1685,7 +2103,7 @@
   .gp-select-wrap {
     position: relative; display: inline-flex; min-width: 155px;
   }
-  .field .gp-select-wrap, .ver-row .gp-select-wrap { width: 100%; flex: 1; }
+  .field .gp-select-wrap, .ver-row .gp-select-wrap, .modal-tab-pane .gp-select-wrap { width: 100%; flex: 1; }
   .gp-select-trigger {
     width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     background: var(--bg-input); border: 1px solid var(--border);
@@ -1759,7 +2177,7 @@
     background: var(--bg-card-solid); border: 1px solid var(--border);
     display: grid; place-items: center; overflow: hidden; color: var(--muted);
   }
-  .custom-icon-preview svg { width: 22px; height: 22px; }
+  .custom-icon-preview svg { width: 30px; height: 30px; }
   .custom-icon-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
   .path-row { display: flex; gap: 8px; }
@@ -1875,6 +2293,48 @@
     flex-shrink: 0;
   }
 
+  #editModal .modal { width: 520px; }
+  #editModal .modal-body { min-height: 380px; }
+  #editLoaderPills { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  #editLoaderPills .pill {
+    padding: 9px 4px; font-size: 12px; gap: 5px; white-space: nowrap;
+  }
+  #editLoaderPills .loader-ico-pill { width: 15px; height: 15px; }
+
+  .edit-identity-row {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .edit-icon-btn {
+    position: relative; width: 62px; height: 62px; border-radius: 15px; flex-shrink: 0;
+    background: var(--accent-dim); border: 1.5px solid var(--accent);
+    display: grid; place-items: center; overflow: hidden; cursor: pointer;
+    padding: 0; transition: transform var(--ease), border-color var(--ease), background var(--ease);
+  }
+  .edit-icon-btn:hover { transform: scale(1.04); }
+  .edit-icon-btn svg.gp-ico { width: 42px; height: 42px; }
+  .edit-icon-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .edit-icon-overlay {
+    position: absolute; inset: 0;
+    background: rgba(10, 14, 22, 0.72);
+    display: grid; place-items: center;
+    color: #fff; opacity: 0; transition: opacity 0.16s ease;
+    pointer-events: none;
+  }
+  .edit-icon-btn:hover .edit-icon-overlay { opacity: 1; }
+  .edit-icon-overlay svg { width: 20px; height: 20px; stroke: currentColor; }
+  .edit-icon-actions {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .edit-link-btn {
+    background: none; border: none; padding: 0; cursor: pointer;
+    font-size: 11.5px; font-weight: 650; color: var(--accent);
+    transition: opacity 0.15s;
+  }
+  .edit-link-btn:hover { opacity: 0.8; text-decoration: underline; }
+  .edit-link-btn.danger { color: var(--danger); }
+
+  .res-presets { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+
   .switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
   .switch input { opacity: 0; width: 0; height: 0; }
   .slider {
@@ -1954,6 +2414,7 @@
     background: var(--bg-input); border: 1px solid var(--border);
     object-fit: cover; flex-shrink: 0; display: grid; place-items: center; color: var(--muted);
   }
+  .world-icon svg { width: 32px; height: 32px; }
   .update-pill {
     font-size: 11px; font-weight: 800;
     padding: 2px 8px; border-radius: 99px;
@@ -2177,8 +2638,8 @@
     transform: scale(1.06);
   }
   .inst-list-badge svg {
-    width: 22px;
-    height: 22px;
+    width: 28px;
+    height: 28px;
   }
 
   .inst-list-meta {
@@ -2869,7 +3330,7 @@
     <div class="tb-brand-collapsed">
       <img src="icon.png" alt="" />
       <span class="tb-brand-name">GreenPrism</span>
-      <span class="titlebar-pill">v1.0.5</span>
+      <span class="titlebar-pill">v1.1.0</span>
     </div>
 
     <div class="tb-nav-group">
@@ -2930,6 +3391,13 @@
   <div class="custom-bg-dim" id="customBgDim"></div>
 </div>
 
+<!-- Liquid Glass Ambient Refraction Mesh -->
+<div class="glass-mesh-bg" aria-hidden="true">
+  <div class="glass-blob glass-blob-1"></div>
+  <div class="glass-blob glass-blob-2"></div>
+  <div class="glass-blob glass-blob-3"></div>
+</div>
+
 <div class="ambient-layer" id="ambientLayer"></div>
 
 <div class="app-shell">
@@ -2939,7 +3407,7 @@
       <div>
         <div style="display:flex;align-items:center;gap:7px;">
           <div class="brand-title">GreenPrism</div>
-          <span class="titlebar-pill">v1.0.5</span>
+          <span class="titlebar-pill">v1.1.0</span>
         </div>
         <div class="brand-sub">Modrinth + CurseForge</div>
       </div>
@@ -2947,31 +3415,40 @@
 
     <nav id="sideNav">
       <div class="nav-indicator" id="navIndicator"></div>
+      <div class="nav-group-label">Игра</div>
       <button class="nav-btn active" data-view="library" onclick="switchView('library')">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-        Библиотека
-      </button>
-      <button class="nav-btn" data-view="mods" onclick="switchView('mods')">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-        Поиск модов
-      </button>
-      <button class="nav-btn" data-view="packs" onclick="switchView('packs')">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
-        Ресурсы и шейдеры
-      </button>
-      <button class="nav-btn" data-view="modpacks" onclick="switchView('modpacks')">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-        Модпаки
+        <span class="nav-btn-label">Библиотека</span>
+        <span class="nav-count" id="navLibCount"></span>
       </button>
       <button class="nav-btn" data-view="create" onclick="switchView('create')">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
-        Создать сборку
+        <span class="nav-btn-label">Создать сборку</span>
       </button>
+      <div class="nav-group-label">Каталог</div>
+      <button class="nav-btn" data-view="mods" onclick="switchView('mods')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        <span class="nav-btn-label">Поиск модов</span>
+      </button>
+      <button class="nav-btn" data-view="packs" onclick="switchView('packs')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+        <span class="nav-btn-label">Ресурсы и шейдеры</span>
+      </button>
+      <button class="nav-btn" data-view="modpacks" onclick="switchView('modpacks')">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <span class="nav-btn-label">Модпаки</span>
+      </button>
+      <div class="nav-group-label">Система</div>
       <button class="nav-btn" data-view="settings" onclick="switchView('settings')">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        Настройки
+        <span class="nav-btn-label">Настройки</span>
       </button>
     </nav>
+
+    <div class="sb-recent-wrap" id="sidebarRecentWrap" style="display:none;">
+      <div class="nav-group-label" style="padding-top:8px;">Быстрый запуск</div>
+      <div class="sb-recent-list" id="sidebarRecentList"></div>
+    </div>
 
     <!-- 3D Skin Profile Card -->
     <div class="account-card" onclick="openProfileModal()" title="Сменить или добавить профиль">
@@ -3156,6 +3633,18 @@
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           Найти
         </button>
+
+        <div class="lib-view-pills browse-view-pills" id="browseViewPills" title="Вид отображения">
+          <button type="button" class="active" data-bview="list" title="Список (1 в строке)" onclick="setBrowseViewMode('list')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          </button>
+          <button type="button" data-bview="grid2" title="Сетка (2 в строке)" onclick="setBrowseViewMode('grid2')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/></svg>
+          </button>
+          <button type="button" data-bview="grid3" title="Сетка (3 в строке)" onclick="setBrowseViewMode('grid3')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2.5" y="4" width="5" height="16" rx="1.2"/><rect x="9.5" y="4" width="5" height="16" rx="1.2"/><rect x="16.5" y="4" width="5" height="16" rx="1.2"/></svg>
+          </button>
+        </div>
       </div>
 
       <div id="resultsMeta" class="results-meta" style="display:none;">
@@ -3195,6 +3684,18 @@
           <option value="newest">Сначала новые</option>
         </select>
         <button class="btn btn-primary" onclick="runModpackSearch(true)">Найти</button>
+
+        <div class="lib-view-pills browse-view-pills" id="mpViewPills" title="Вид отображения">
+          <button type="button" class="active" data-bview="list" title="Список (1 в строке)" onclick="setBrowseViewMode('list')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          </button>
+          <button type="button" data-bview="grid2" title="Сетка (2 в строке)" onclick="setBrowseViewMode('grid2')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/></svg>
+          </button>
+          <button type="button" data-bview="grid3" title="Сетка (3 в строке)" onclick="setBrowseViewMode('grid3')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2.5" y="4" width="5" height="16" rx="1.2"/><rect x="9.5" y="4" width="5" height="16" rx="1.2"/><rect x="16.5" y="4" width="5" height="16" rx="1.2"/></svg>
+          </button>
+        </div>
       </div>
 
       <div id="mpResultsMeta" class="results-meta" style="display:none;">
@@ -3351,19 +3852,6 @@
               </div>
             </div>
           </div>
-
-          <div class="field" style="margin-bottom:0;">
-            <div class="toggle-row" style="margin-bottom:0;">
-              <div>
-                <div style="font-size:13.5px;font-weight:700;">Фоновая подсветка</div>
-                <div style="font-size:11.5px;color:var(--muted);">Подсветка верхней области под акцент темы или сборки</div>
-              </div>
-              <label class="switch">
-                <input type="checkbox" id="setAmbientGlow" checked onchange="previewGlowToggle(this.checked); autoSaveSettings(true);">
-                <span class="slider"></span>
-              </label>
-            </div>
-          </div>
         </div>
 
         <!-- Вкладка 2: Игра и Java -->
@@ -3467,7 +3955,7 @@
               <div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <span style="font-size:16px;font-weight:800;letter-spacing:-0.2px;">GreenPrism Launcher</span>
-                  <span class="titlebar-pill" id="aboutVerPill">v1.0.5</span>
+                  <span class="titlebar-pill" id="aboutVerPill">v1.1.0</span>
                 </div>
                 <div style="font-size:12px;color:var(--muted);margin-top:3px;">Rust + Tauri v2 • Modrinth &amp; CurseForge</div>
               </div>
@@ -3540,27 +4028,28 @@
       </div>
 
       <div id="editPaneLook" class="modal-tab-pane active">
-        <div>
-          <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:6px;">Название</label>
-          <input id="editInstName" class="input" style="width:100%;" />
+        <div class="edit-identity-row">
+          <button type="button" class="edit-icon-btn" id="editCustomIconPreview" onclick="pickEditCustomIcon()" title="Загрузить свою картинку (PNG, JPG, WEBP или GIF до 2 МБ)">
+            <span class="edit-icon-content"></span>
+            <span class="edit-icon-overlay">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </span>
+          </button>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+              <label for="editInstName" style="font-size:12.5px;font-weight:700;">Название</label>
+              <div class="edit-icon-actions">
+                <button type="button" class="edit-link-btn" onclick="pickEditCustomIcon()" title="PNG, JPG, WEBP или GIF до 2 МБ">Своя картинка</button>
+                <button type="button" class="edit-link-btn danger" id="editCustomIconClear" style="display:none;" onclick="clearEditCustomIcon()">Сбросить</button>
+              </div>
+            </div>
+            <input id="editInstName" class="input" style="width:100%;" />
+          </div>
         </div>
         <div>
           <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:8px;">Иконка и акцент</label>
           <div id="editIconPicker" class="icon-picker-grid"></div>
           <div id="editColorPicker" class="color-row"></div>
-          <div class="custom-icon-row">
-            <div class="custom-icon-preview" id="editCustomIconPreview"></div>
-            <div style="flex:1;min-width:0;">
-              <div style="font-size:12.5px;font-weight:700;">Своя иконка сборки</div>
-              <div id="editCustomIconHint" style="font-size:11.5px;color:var(--muted);">PNG, JPG, WEBP или GIF до 2 МБ</div>
-            </div>
-            <button type="button" class="btn btn-ghost" style="padding:7px 12px;font-size:12px;" onclick="pickEditCustomIcon()">Загрузить</button>
-            <button type="button" class="btn btn-ghost btn-danger" id="editCustomIconClear" style="display:none;padding:7px 10px;font-size:12px;" onclick="clearEditCustomIcon()">Сбросить</button>
-          </div>
-        </div>
-        <div>
-          <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:6px;">Автоподключение к серверу <span style="color:var(--muted);font-weight:400;">(необязательно)</span></label>
-          <input id="editInstServer" class="input" style="width:100%;" placeholder="Например: play.server.net или 127.0.0.1:25565" />
         </div>
       </div>
 
@@ -3570,7 +4059,7 @@
           <span class="tag" id="editLoaderMcTag">Minecraft —</span>
         </div>
 
-        <div class="loader-pills" id="editLoaderPills" style="grid-template-columns:repeat(auto-fit,minmax(84px,1fr));">
+        <div class="loader-pills" id="editLoaderPills">
           <button type="button" class="pill" data-eloader="Vanilla" onclick="selectEditLoader('Vanilla')">
             <img class="loader-ico-pill pixel-ico" src="icons/vanilla.png" alt="" />Vanilla
           </button>
@@ -3636,7 +4125,8 @@
         <div>
           <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:6px;">Своя Java для сборки <span style="color:var(--muted);font-weight:400;">(пусто — из общих настроек)</span></label>
           <div class="path-row">
-            <input id="editInstJava" class="input" placeholder="По умолчанию" />
+            <input id="editInstJava" class="input" placeholder="По умолчанию" oninput="syncEditJavaClearBtn()" />
+            <button type="button" class="btn btn-ghost btn-icon" id="editJavaClearBtn" style="display:none;width:38px;flex-shrink:0;" onclick="clearEditJava()" title="Сбросить на общую Java">✕</button>
             <button type="button" class="btn btn-ghost" onclick="pickEditJava()">Выбрать</button>
           </div>
         </div>
@@ -3650,12 +4140,25 @@
         </div>
 
         <div>
-          <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:6px;">Стартовое разрешение окна <span style="color:var(--muted);font-weight:400;">(пусто — стандартное)</span></label>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+            <label style="font-size:12.5px;font-weight:700;">Стартовое разрешение</label>
+            <div class="res-presets">
+              <button type="button" class="ram-preset-btn" onclick="applyEditResPreset(1280,720)">720p</button>
+              <button type="button" class="ram-preset-btn" onclick="applyEditResPreset(1920,1080)">1080p</button>
+              <button type="button" class="ram-preset-btn" onclick="applyEditResPreset(2560,1440)">1440p</button>
+              <button type="button" class="ram-preset-btn" onclick="applyEditResPreset(0,0)" title="Использовать стандартное разрешение">Сброс</button>
+            </div>
+          </div>
           <div class="res-grid">
             <input id="editInstWidth" type="number" min="320" max="7680" class="input" placeholder="Ширина (напр. 1280)" />
             <span style="color:var(--muted);font-weight:700;">×</span>
             <input id="editInstHeight" type="number" min="240" max="4320" class="input" placeholder="Высота (напр. 720)" />
           </div>
+        </div>
+
+        <div>
+          <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:6px;">Автоподключение к серверу <span style="color:var(--muted);font-weight:400;">(необязательно)</span></label>
+          <input id="editInstServer" class="input" style="width:100%;" placeholder="Например: play.server.net или 127.0.0.1:25565" />
         </div>
       </div>
     </div>
@@ -4123,36 +4626,38 @@
 
 <script>
   const THEMES = [
-    { id: 'emerald',  name: 'Modrinth Emerald', bg: '#15171c', card: '#242830', accent: '#1bd96a' },
-    { id: 'glass',    name: 'Liquid Glass',     bg: '#0c1222', card: 'rgba(255,255,255,0.08)', accent: '#38bdf8', isGlass: true },
-    { id: 'amoled',   name: 'AMOLED Black',     bg: '#050608', card: '#14161c', accent: '#1bd96a' },
-    { id: 'obsidian', name: 'Obsidian Purple',  bg: '#141120', card: '#241f35', accent: '#a855f7' },
-    { id: 'prism',    name: 'Prism Cyan',       bg: '#101725', card: '#1d283d', accent: '#22d3ee' },
-    { id: 'crimson',  name: 'Crimson Ember',    bg: '#1a1317', card: '#2d2127', accent: '#f43f5e' },
-    { id: 'amber',    name: 'Sunset Amber',     bg: '#18130e', card: '#2b231a', accent: '#f59e0b' },
-    { id: 'sakura',   name: 'Sakura Rose',      bg: '#18121c', card: '#291f31', accent: '#f472b6' },
+    { id: 'emerald',  name: 'GreenPrism Emerald', bg: '#15171c', card: '#242830', accent: '#1bd96a' },
+    { id: 'glass',    name: 'Liquid Glass',       bg: '#070c17', card: 'rgba(18,30,54,0.46)', accent: '#38bdf8', isGlass: true },
+    { id: 'amoled',   name: 'AMOLED Black',       bg: '#050608', card: '#14161c', accent: '#1bd96a' },
+    { id: 'obsidian', name: 'Obsidian Purple',    bg: '#141120', card: '#241f35', accent: '#a855f7' },
   ];
 
   const ICONS = {
-    grass:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><polyline points="3 7 12 12 21 7"/><line x1="12" y1="22" x2="12" y2="12"/><polyline points="3 11 7 13 10 11 12 13 15 11 18 13 21 11"/></svg>`,
-    sword:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/></svg>`,
-    pickaxe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 9.5 3 21"/><path d="M21 15c0-6.5-5.5-12-12-12l-2 2c4.5.5 9 5 9.5 9.5l2 2 2.5-1.5z"/></svg>`,
-    diamond: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="6 3 18 3 22 9 12 21 2 9 6 3"/><polyline points="2 9 22 9"/><polyline points="12 21 8 9 12 3 16 9 12 21"/></svg>`,
-    creeper: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><rect x="6.5" y="7" width="3.5" height="3.5" fill="currentColor"/><rect x="14" y="7" width="3.5" height="3.5" fill="currentColor"/><path d="M10 12.5h4v3h2v3h-2v-1.5h-4V18.5H8v-3h2v-3z" fill="currentColor"/></svg>`,
-    potion:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v5.2L5.2 16.5A3 3 0 0 0 7.8 21h8.4a3 3 0 0 0 2.6-4.5L14 8.2V3"/><path d="M7.5 14.5h9"/></svg>`,
-    star:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
-    flame:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c.5 3.5-2 5.5-2 8.5a4 4 0 0 0 8 0c0-3-2.5-5-2-8.5 3.5 2 6 5.5 6 9.5a8 8 0 0 1-16 0c0-4 2.5-7.5 6-9.5z"/></svg>`,
-    shield:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v8M8 12h8"/></svg>`,
-    compass: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
-    rocket:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>`,
-    book:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h6M9 11h4"/></svg>`,
-    bolt:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
-    crown:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 18h20L20 7l-5 4-3-6-3 6-5-4-2 11z"/><line x1="2" y1="21" x2="22" y2="21"/></svg>`,
-    anvil:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10H3a4 4 0 0 0 4 4h11a3 3 0 0 0 3-3V8H7v2Z"/><path d="M9 14v5M15 14v5M6 19h12"/></svg>`,
-    ender:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="9" x2="12" y2="15"/></svg>`
+    grass:   `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><polygon points="24,44 43,35 37,32 24,38 11,33" fill="rgba(0,0,0,0.28)"/><polygon points="8,14 24,22 24,41 8,33" fill="#8b5a34"/><polygon points="24,22 40,14 40,33 24,41" fill="#633d21"/><polygon points="11,26 14,27.5 14,30.5 11,29" fill="#6f4425"/><polygon points="18,32 21,33.5 21,36.5 18,35" fill="#a87247"/><polygon points="13,31 15.5,32.2 15.5,34.5 13,33.3" fill="#9ca3af" opacity="0.55"/><polygon points="28,31 31,29.5 31,32.5 28,34" fill="#4b2c16"/><polygon points="34,25 37,23.5 37,26.5 34,28" fill="#7d502e"/><polygon points="31,34 33.5,32.8 33.5,35.2 31,36.4" fill="#78716c" opacity="0.5"/><polygon points="8,14 24,22 24,27 20,25 20,28 16,26 16,23 12,21 12,24 8,20" fill="#4eb82e"/><polygon points="24,22 40,14 40,20 36,22 36,24.5 32,26.5 32,23 28,25 28,28 24,27" fill="#358b20"/><polygon points="24,6 40,14 24,22 8,14" fill="#6ad63e"/><polygon points="16,12 22,9 26,11 20,14" fill="#88ea5c"/><polygon points="26,14 32,11 35,12.5 29,15.5" fill="#54bd2c"/><polygon points="19,16 24,13.5 27,15 22,17.5" fill="#88ea5c"/><polyline points="8,14 24,22 40,14" stroke="rgba(255,255,255,0.28)" stroke-width="1" stroke-linejoin="round"/></svg>`,
+    sword:   `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="25" cy="42" rx="13" ry="3" fill="rgba(0,0,0,0.26)"/><polygon points="41,7 34,8 17,25 20,28 40,8" fill="#7ef9ff"/><polygon points="41,7 40,14 23,31 20,28" fill="#14b8d4"/><polygon points="40,14 39,16 24,31 23,31" fill="#0b7791"/><polygon points="38,10 22,26 20.5,24.5 36.5,8.5" fill="#e0feff"/><polygon points="13,22 26,35 24,37 11,24" fill="#163b4d"/><polygon points="15,20 28,33 26,35 13,22" fill="#26647d"/><polygon points="17.5,23.5 24.5,30.5 23,32 16,25" fill="#fbbf24"/><polygon points="16,29 19,32 13,38 10,35" fill="#a56a38"/><polygon points="17.5,30.5 19,32 13,38 11.5,36.5" fill="#6f4320"/><polygon points="10,35 13,38 10,41 7,38" fill="#38e8f5"/><polygon points="10,35 13,38 10,38" fill="#cffafe"/><polygon points="10,38 13,38 10,41" fill="#0d8ea8"/></svg>`,
+    pickaxe: `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="42.5" rx="13" ry="2.8" fill="rgba(0,0,0,0.26)"/><polygon points="9,36 30,15 33,18 12,39" fill="#a86d3b"/><polygon points="10.5,37.5 31.5,16.5 33,18 12,39" fill="#6e421f"/><polygon points="8,38 10,40 12,39 9,36" fill="#4f2e14"/><polygon points="27,15 32,12 36,16 33,21 29,19" fill="#334155"/><polygon points="27,15 32,12 34,14 29,17" fill="#94a3b8"/><path d="M12 10 L21 7 L32 11 L37 16 L41 27 L38 36 L34 33 L35 25 L31 18 L23 13 L15 14 Z" fill="#18bfd9"/><path d="M12 10 L21 7 L32 11 L37 16 L41 27 L39 28 L35 18 L30 13 L21 9.5 L14 11.5 Z" fill="#8ff9ff"/><path d="M15 14 L23 13 L31 18 L35 25 L34 33 L38 36 L36 37.5 L31.5 33.5 L32.5 26 L29 19.5 L22.5 15.5 L14 16 Z" fill="#0c728c"/><polygon points="30,11.5 34,13.5 32,15.5 28,13.5" fill="#e0feff"/></svg>`,
+    diamond: `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="42.5" rx="11" ry="2.8" fill="rgba(0,0,0,0.26)"/><polygon points="15,9 33,9 31,13 17,13" fill="#e6ffff"/><polygon points="15,9 17,13 14,19 6,19" fill="#b8fcff"/><polygon points="33,9 42,19 34,19 31,13" fill="#38d9f5"/><polygon points="17,13 31,13 34,19 14,19" fill="#8cf6ff"/><polygon points="6,19 14,19 24,40" fill="#1ec4e8"/><polygon points="14,19 34,19 24,40" fill="#0ea5d9"/><polygon points="34,19 42,19 24,40" fill="#076a99"/><polygon points="14,19 24,19 24,40" fill="rgba(255,255,255,0.14)"/><polygon points="13,11 14,13 16,14 14,15 13,17 12,15 10,14 12,13" fill="#ffffff"/></svg>`,
+    creeper: `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><polygon points="24,44 43,35 37,32 24,38 11,33" fill="rgba(0,0,0,0.28)"/><polygon points="24,6 40,14 24,22 8,14" fill="#7be055"/><polygon points="15,12.5 20,10 24,12 19,14.5" fill="#95f070"/><polygon points="26,14 31,11.5 35,13.5 30,16" fill="#5ec43b"/><polygon points="8,14 24,22 24,41 8,33" fill="#4ec234"/><polygon points="9,16 13,18 13,21 9,19" fill="#69d94e"/><polygon points="19,21 23,23 23,26 19,24" fill="#3ea825"/><polygon points="9,28 12,29.5 12,33 9,31.5" fill="#3ea825"/><polygon points="24,22 40,14 40,33 24,41" fill="#2e871d"/><polygon points="27,24 31,22 31,26 27,28" fill="#236e15"/><polygon points="33,19 38,16.5 38,20.5 33,23" fill="#3c9e28"/><polygon points="32,29 36,27 36,31 32,33" fill="#236e15"/><polygon points="10.5,20.2 14.5,22.2 14.5,26.2 10.5,24.2" fill="#101810"/><polygon points="17.5,23.8 21.5,25.8 21.5,29.8 17.5,27.8" fill="#101810"/><polygon points="14.5,26.2 17.5,27.8 17.5,33.2 14.5,31.7" fill="#101810"/><polygon points="12.5,27.8 14.5,28.8 14.5,34.8 12.5,33.8" fill="#101810"/><polygon points="17.5,30.2 19.5,31.2 19.5,37.2 17.5,36.2" fill="#101810"/><polyline points="8,14 24,22 40,14" stroke="rgba(255,255,255,0.26)" stroke-width="1" stroke-linejoin="round"/></svg>`,
+    potion:  `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="43" rx="12" ry="2.8" fill="rgba(0,0,0,0.26)"/><polygon points="20,6 24,6 24,12 20.8,12" fill="#d49557"/><polygon points="24,6 28,6 27.2,12 24,12" fill="#965e2b"/><rect x="18" y="11" width="12" height="3.2" rx="1.6" fill="#bae6fd"/><rect x="24" y="11" width="6" height="3.2" rx="1.5" fill="#7dd3fc"/><rect x="20.5" y="14" width="7" height="4.5" fill="#93c5fd" opacity="0.85"/><circle cx="24" cy="29.5" r="12.5" fill="#7cc4e0"/><circle cx="24" cy="29.5" r="11" fill="#1e293b" opacity="0.45"/><path d="M13.5 27.5 A10.7 10.7 0 1 0 34.5 27.5 Z" fill="#c026d3"/><path d="M24 27.5 L34.5 27.5 A10.7 10.7 0 0 1 24 40.2 Z" fill="#86198f"/><ellipse cx="24" cy="27.5" rx="10.5" ry="2.8" fill="#f0abfc"/><circle cx="19.5" cy="33" r="2" fill="#fae8ff" opacity="0.7"/><circle cx="26.5" cy="35.5" r="1.4" fill="#fae8ff" opacity="0.65"/><circle cx="23" cy="31" r="1.2" fill="#ffffff" opacity="0.8"/><path d="M16 24 A9 9 0 0 0 16.5 34.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.72"/><circle cx="17.5" cy="21.5" r="1.1" fill="#ffffff" opacity="0.85"/></svg>`,
+    star:    `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="43" rx="10" ry="2.4" fill="rgba(0,0,0,0.22)"/><polygon points="24,6 24,24 19,17.5" fill="#fff7cc"/><polygon points="24,6 29,17.5 24,24" fill="#facc15"/><polygon points="29,17.5 41,19 24,24" fill="#fef08a"/><polygon points="41,19 31.5,27.5 24,24" fill="#f59e0b"/><polygon points="31.5,27.5 35,40 24,24" fill="#d97706"/><polygon points="35,40 24,33 24,24" fill="#b45309"/><polygon points="24,33 13,40 24,24" fill="#f59e0b"/><polygon points="13,40 16.5,27.5 24,24" fill="#eab308"/><polygon points="16.5,27.5 7,19 24,24" fill="#facc15"/><polygon points="7,19 19,17.5 24,24" fill="#fffbeb"/><polygon points="24,18 28.5,24 24,29.5 19.5,24" fill="#ffffff" opacity="0.85"/><polygon points="10,10 11,12 13,13 11,14 10,16 9,14 7,13 9,12" fill="#fef9c3"/><polygon points="39,10 39.8,11.6 41.4,12.4 39.8,13.2 39,14.8 38.2,13.2 36.6,12.4 38.2,11.6" fill="#fde047"/></svg>`,
+    flame:   `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="43" rx="11.5" ry="2.6" fill="rgba(0,0,0,0.25)"/><path d="M25 6 C27 12 22 15 22 19 C22 21 24 22 26 21 C29 18 30 14 29 11 C35 15 38 22 37 29 C36 36 30.5 41 24 41 C16.5 41 11 35.5 11 28 C11 21 15 16 18 13 C17.5 16.5 19 18.5 20.5 17.5 C21 12.5 22.5 9 25 6 Z" fill="#ea580c"/><path d="M29 11 C35 15 38 22 37 29 C36 36 30.5 41 24 41 C28 38 31 33 31 27 C31 22 30 17 29 11 Z" fill="#c2290a"/><path d="M24 16 C26.5 20.5 32 23 32 30 C32 35.5 28.5 40 24 40 C19 40 15.5 35.5 15.5 30 C15.5 25.5 18.5 22.5 20.5 20.5 C20.5 23 22 23.5 23 22 C23.5 19.5 23.5 17.5 24 16 Z" fill="#fb923c"/><path d="M24 23 C26.5 26 28.5 28.5 28.5 32.5 C28.5 36.5 26.5 39 24 39 C21 39 19 36.5 19 32.5 C19 29 21.5 26 24 23 Z" fill="#facc15"/><path d="M24 29 C25.8 31 26.5 33 26.5 35 C26.5 37.2 25.4 38.5 24 38.5 C22.4 38.5 21.4 37.2 21.4 35 C21.4 33 22.4 31 24 29 Z" fill="#fef9c3"/><rect x="11" y="12" width="3" height="3" rx="0.6" fill="#fbbf24"/><rect x="35" y="10" width="2.8" height="2.8" rx="0.6" fill="#fb923c"/></svg>`,
+    shield:  `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="43.5" rx="10" ry="2.4" fill="rgba(0,0,0,0.26)"/><polygon points="24,6 10,11 10,26 24,41 24,6" fill="#cbd5e1"/><polygon points="24,6 38,11 38,26 24,41 24,6" fill="#64748b"/><polygon points="24,9.5 13.5,13.5 13.5,25 24,37" fill="#a86d3b"/><polygon points="24,9.5 34.5,13.5 34.5,25 24,37" fill="#824e24"/><line x1="18.5" y1="11.6" x2="18.5" y2="30.8" stroke="#5c3518" stroke-width="1.2" opacity="0.55"/><line x1="24" y1="9.5" x2="24" y2="37" stroke="#5c3518" stroke-width="1.2" opacity="0.55"/><line x1="29.5" y1="11.6" x2="29.5" y2="30.8" stroke="#472710" stroke-width="1.2" opacity="0.55"/><circle cx="14.5" cy="14.5" r="1.2" fill="#f1f5f9"/><circle cx="33.5" cy="14.5" r="1.2" fill="#475569"/><circle cx="14.5" cy="24.2" r="1.2" fill="#f1f5f9"/><circle cx="33.5" cy="24.2" r="1.2" fill="#475569"/><polygon points="24,15.5 29.5,22 24,28.5 18.5,22" fill="#fbbf24"/><polygon points="24,17.2 24,26.8 20,22" fill="#34d399"/><polygon points="24,17.2 28,22 24,26.8" fill="#059669"/></svg>`,
+    compass: `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="43" rx="13" ry="2.8" fill="rgba(0,0,0,0.26)"/><circle cx="24" cy="25" r="16.5" fill="#475569"/><circle cx="24" cy="23" r="16.5" fill="#94a3b8"/><path d="M11 14 A16.5 16.5 0 0 1 35 12" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="23" r="13.5" fill="#d97706"/><circle cx="24" cy="23" r="12" fill="#0f172a"/><circle cx="24" cy="23" r="10.2" stroke="#1e293b" stroke-width="1.2"/><rect x="23.2" y="12.2" width="1.6" height="3" rx="0.6" fill="#f8fafc"/><rect x="23.2" y="30.8" width="1.6" height="2.6" rx="0.6" fill="#64748b"/><rect x="13.2" y="22.2" width="2.6" height="1.6" rx="0.6" fill="#64748b"/><rect x="32.2" y="22.2" width="2.6" height="1.6" rx="0.6" fill="#64748b"/><polygon points="32.5,14.5 26.5,25.5 21.5,20.5" fill="#f87171"/><polygon points="32.5,14.5 26.5,25.5 24,23" fill="#dc2626"/><polygon points="15.5,31.5 21.5,20.5 26.5,25.5" fill="#f8fafc"/><polygon points="15.5,31.5 24,23 26.5,25.5" fill="#94a3b8"/><circle cx="24" cy="23" r="2.6" fill="#fbbf24"/><circle cx="23.4" cy="22.4" r="1" fill="#fef9c3"/></svg>`,
+    rocket:  `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="23" cy="43" rx="11" ry="2.6" fill="rgba(0,0,0,0.24)"/><polygon points="19,29 21,31 11,41 9,39" fill="#9a6337"/><polygon points="20,30 21,31 11,41 10,40" fill="#6b411f"/><polygon points="28,12 36,20 23,33 15,25" fill="#f8fafc"/><polygon points="32,16 36,20 23,33 19,29" fill="#cbd5e1"/><polygon points="26,14 34,22 30.5,25.5 22.5,17.5" fill="#ef4444"/><polygon points="30,18 34,22 30.5,25.5 26.5,21.5" fill="#b91c1c"/><polygon points="20.5,19.5 28.5,27.5 25,31 17,23" fill="#ef4444"/><polygon points="24.5,23.5 28.5,27.5 25,31 21,27" fill="#b91c1c"/><polygon points="15,25 23,33 21.5,34.5 13.5,26.5" fill="#fbbf24"/><polygon points="19,29 23,33 21.5,34.5 17.5,30.5" fill="#d97706"/><polygon points="40,8 26.5,10.5 32,16" fill="#f87171"/><polygon points="40,8 37.5,21.5 32,16" fill="#dc2626"/><polygon points="32,16 37.5,21.5 35.5,21.5 31,17" fill="#991b1b"/><rect x="13" y="33" width="3.5" height="3.5" rx="0.8" fill="#fef08a"/><rect x="8.5" y="31.5" width="2.8" height="2.8" rx="0.6" fill="#fb923c"/><rect x="15.5" y="38" width="2.8" height="2.8" rx="0.6" fill="#fbbf24"/></svg>`,
+    book:    `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><polygon points="9,35 26,43.5 42,34.5 25,26.5" fill="rgba(0,0,0,0.26)"/><polygon points="9,30 26,38.5 40,30.5 23,22.5" fill="#3b1c73"/><polygon points="10,27 26,35 26,38.5 10,30.5" fill="#d8c6a5"/><polygon points="26,35 39,27.8 39,31.2 26,38.5" fill="#f5ebd6"/><line x1="27.5" y1="36" x2="38" y2="30" stroke="#c4b08b" stroke-width="0.9"/><polygon points="9,18 24,10 40,18 25,26" fill="#7c3aed"/><polygon points="9,18 25,26 26,34 10,26" fill="#5b21b6"/><polygon points="9,18 12,16.4 28,24.4 25,26" fill="#9355f7"/><polygon points="25,26 40,18 40,21 25,29" fill="#6d28d9"/><polygon points="24,13 33.5,17.8 24,22.6 14.5,17.8" fill="#6d28d9" stroke="#fbbf24" stroke-width="1.3"/><polygon points="24,15.4 27.6,17.8 24,20.2 20.4,17.8" fill="#fde047"/><polygon points="34,21.5 38.5,19.2 38.5,22 34,24.3" fill="#fbbf24"/><polygon points="36,10 37,11.8 38.8,12.8 37,13.8 36,15.6 35,13.8 33.2,12.8 35,11.8" fill="#f0abfc"/><polygon points="13,10 13.7,11.3 15,12 13.7,12.7 13,14 12.3,12.7 11,12 12.3,11.3" fill="#fef08a"/></svg>`,
+    bolt:    `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="43" rx="10" ry="2.5" fill="rgba(0,0,0,0.24)"/><polygon points="31,7.5 14,27.5 25,27.5 21,42 39.5,21 28,21" fill="#c25e0a"/><polygon points="28,6 11,26 22,26 18,41 37,20 25,20" fill="#fbbf24"/><polygon points="28,6 11,26 17.5,26 26,14" fill="#fef08a"/><polygon points="25,20 37,20 18,41 22,26" fill="#f59e0b"/><polygon points="27.5,8.5 14.5,24 18,24 25.5,14" fill="#fffbeb"/></svg>`,
+    crown:   `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="41.5" rx="15" ry="2.8" fill="rgba(0,0,0,0.26)"/><polygon points="11,30 16,17 24,23 32,17 37,30" fill="#92400e"/><polygon points="9,33 7,17 17,24 24,13 31,24 41,17 39,33" fill="#f59e0b"/><polygon points="9,33 7,17 17,24 24,13 24,33" fill="#facc15"/><polygon points="24,13 31,24 41,17 39,33 24,33" fill="#d97706"/><polygon points="17,24 24,13 24,27" fill="#fef08a"/><circle cx="7" cy="15.5" r="2.2" fill="#fde047"/><circle cx="24" cy="11.5" r="2.6" fill="#fef08a"/><circle cx="41" cy="15.5" r="2.2" fill="#f59e0b"/><rect x="9" y="31.5" width="30" height="3.2" rx="1" fill="#b91c1c"/><rect x="9" y="34.2" width="15" height="3.8" rx="1" fill="#fbbf24"/><rect x="24" y="34.2" width="15" height="3.8" rx="1" fill="#b45309"/><polygon points="24,22.5 27,26 24,29.5 21,26" fill="#10b981"/><polygon points="24,22.5 24,29.5 21,26" fill="#6ee7b7"/><polygon points="14.5,25.5 16.6,28 14.5,30.5 12.4,28" fill="#38bdf8"/><polygon points="33.5,25.5 35.6,28 33.5,30.5 31.4,28" fill="#fb7185"/></svg>`,
+    anvil:   `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><polygon points="8,36 25,44 42,35 26,28" fill="rgba(0,0,0,0.28)"/><polygon points="10,33 25,40.5 25,36 10,28.5" fill="#475569"/><polygon points="25,40.5 39,33.5 39,29 25,36" fill="#1e293b"/><polygon points="10,28.5 24,21.5 39,29 25,36" fill="#64748b"/><polygon points="16,24 25,28.5 25,33.5 16,29" fill="#334155"/><polygon points="25,28.5 34,24 34,29 25,33.5" fill="#0f172a"/><polygon points="7,17 24,25.5 24,30 14,25 7,20" fill="#64748b"/><polygon points="24,25.5 41,17 41,22 24,30" fill="#334155"/><polygon points="7,17 24,9 41,17 24,25.5" fill="#94a3b8"/><polygon points="11,17 24,10.8 36,16.8 24,22.8" fill="#cbd5e1"/><polyline points="7,17 24,25.5 41,17" stroke="#e2e8f0" stroke-width="1" stroke-linejoin="round"/></svg>`,
+    ender:   `<svg class="gp-ico" viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="42.5" rx="11.5" ry="2.6" fill="rgba(0,0,0,0.26)"/><circle cx="24" cy="23" r="16" fill="#0f4c5c"/><path d="M35.5 12 A16 16 0 0 1 12.5 34 A15 15 0 0 0 35.5 12 Z" fill="#072733"/><circle cx="21.5" cy="20.5" r="11.5" fill="#168aad" opacity="0.48"/><circle cx="24" cy="23" r="10.2" fill="#059669"/><circle cx="24" cy="23" r="8.2" fill="#34d399"/><circle cx="24" cy="23" r="5.6" fill="#a7f3d0"/><polygon points="24,13.5 27.6,23 24,32.5 20.4,23" fill="#061918"/><polygon points="24,17.5 25.4,23 24,28.5 22.6,23" fill="#134e4a" opacity="0.7"/><circle cx="17.5" cy="15.5" r="2.6" fill="#ffffff" opacity="0.88"/><circle cx="14.2" cy="19.5" r="1.2" fill="#ffffff" opacity="0.65"/></svg>`
   };
 
-  const COLORS = ['#1bd96a', '#22d3ee', '#3b82f6', '#a855f7', '#ec4899', '#f16436', '#f59e0b', '#ef4444'];
+  const COLORS = ['#22c55e', '#22d3ee', '#3b82f6', '#a855f7', '#ec4899', '#f16436', '#f59e0b', '#ef4444'];
+  const ICON_LABELS = {
+    grass: 'Блок травы', sword: 'Алмазный меч', pickaxe: 'Кирка', diamond: 'Алмаз',
+    creeper: 'Крипер', potion: 'Зелье', star: 'Звезда Незера', flame: 'Пламя',
+    shield: 'Щит', compass: 'Компас', rocket: 'Фейерверк', book: 'Книга чар',
+    bolt: 'Молния', crown: 'Корона', anvil: 'Наковальня', ender: 'Око Эндера'
+  };
 
   const LOADER_ICONS = {
     Fabric:   `<img class="loader-ico pixel-ico" src="icons/fabric.png" alt="Fabric" />`,
@@ -4189,7 +4694,7 @@
   let selectedLoader = 'Fabric';
   let vanillaTypeFilters = { release: true, snapshot: false, old_beta: false, old_alpha: false };
   let createIcon = 'grass';
-  let createColor = '#1bd96a';
+  let createColor = 'auto';
   let createCustomIconPath = '';
   let createCustomIconUri = '';
 
@@ -4212,7 +4717,7 @@
 
   let editInstId = null;
   let editIcon = 'grass';
-  let editColor = '#1bd96a';
+  let editColor = 'auto';
   let editCustomIconUri = '';
   let pendingDeleteId = null;
 
@@ -4247,7 +4752,8 @@
     return `rgba(${r},${g},${b},${alpha})`;
   }
   function isDefaultInstColor(c) {
-    return !c || String(c).trim().toLowerCase() === '#1bd96a';
+    const v = String(c || '').trim().toLowerCase();
+    return !v || v === 'auto' || v === '#1bd96a';
   }
   function getIconSvg(key) {
     if (key === 'quilt') return ICONS.diamond;
@@ -4421,7 +4927,9 @@
   }
 
   function applyTheme(themeId, glowEnabled) {
-    if (!themeId || themeId === 'nord' || themeId === 'gold') {
+    if (themeId === 'prism') {
+      themeId = 'glass';
+    } else if (!THEMES.some(t => t.id === themeId)) {
       themeId = 'emerald';
     }
     document.documentElement.setAttribute('data-theme', themeId);
@@ -4434,10 +4942,10 @@
     if (!grid) return;
     grid.innerHTML = THEMES.map(t => {
       const previewStyle = t.isGlass
-        ? `background: radial-gradient(circle at 22% 20%, rgba(56,189,248,0.28), transparent 62%), radial-gradient(circle at 82% 85%, rgba(125,211,252,0.16), transparent 60%), ${t.bg};`
+        ? `background: radial-gradient(circle at 18% 18%, rgba(14,165,233,0.34), transparent 58%), radial-gradient(circle at 86% 84%, rgba(16,185,129,0.28), transparent 58%), radial-gradient(circle at 65% 32%, rgba(30,64,175,0.26), transparent 62%), ${t.bg};`
         : `background: ${t.bg};`;
       const miniUiStyle = t.isGlass
-        ? `background: ${t.card}; border-color: rgba(125,211,252,0.22); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22);`
+        ? `background: ${t.card}; border: 1px solid rgba(255,255,255,0.08); border-top: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(10px) saturate(140%); -webkit-backdrop-filter: blur(10px) saturate(140%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);`
         : `background: ${t.card};`;
       const icoStyle = `background: ${hexToRgba(t.accent, 0.24)}; border: 1px solid ${hexToRgba(t.accent, 0.55)};`;
       return `
@@ -4461,7 +4969,7 @@
   }
 
   async function selectTheme(themeId) {
-    const glow = document.getElementById('setAmbientGlow').checked;
+    const glow = false;
     applyTheme(themeId, glow);
     setAmbient(null);
     renderAll();
@@ -4478,6 +4986,7 @@
     const btn = document.querySelector(`.nav-btn[data-view="${viewKey}"]`);
     const ind = document.getElementById('navIndicator');
     if (!btn || !ind) return;
+    ind.style.height = `${btn.offsetHeight}px`;
     ind.style.transform = `translateY(${btn.offsetTop}px)`;
   }
 
@@ -4490,15 +4999,19 @@
             ? `border-color:var(--accent);color:var(--accent);background:var(--accent-dim);`
             : `border-color:${currentColorVal};color:${currentColorVal};background:${hexToRgba(currentColorVal, 0.16)};`)
         : '';
-      return `<button type="button" class="icon-opt ${active ? 'active' : ''}" style="${style}" onclick="${onIconSelect}('${key}')">${ICONS[key]}</button>`;
+      return `<button type="button" class="icon-opt ${active ? 'active' : ''}" style="${style}" title="${ICON_LABELS[key] || key}" onclick="${onIconSelect}('${key}')">${ICONS[key]}</button>`;
     }).join('');
-    document.getElementById(colorBoxId).innerHTML = COLORS.map(c => {
-      const isDef = isDefaultInstColor(c);
-      const active = c === currentColorVal;
-      const dotBg = isDef ? 'background:var(--accent);' : `background:${c};`;
-      const dotTitle = isDef ? 'Цвет активной темы (по умолчанию)' : '';
-      return `<button type="button" class="color-dot ${active ? 'active' : ''}" style="${dotBg}" title="${dotTitle}" onclick="${onColorSelect}('${c}')"></button>`;
+    const curLower = String(currentColorVal || '').toLowerCase();
+    const isCustomHex = !isCurDef && !COLORS.some(c => c.toLowerCase() === curLower);
+    const autoDot = `<button type="button" class="color-dot color-dot-auto ${isCurDef ? 'active' : ''}" title="Цвет активной темы (авто)" onclick="${onColorSelect}('auto')"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10.5l-5.2 3.2L16.5 20 12 16.4 7.5 20l1.7-6.3L4 10.5l6.1-1.7L12 3z"/></svg></button>`;
+    const paletteDots = COLORS.map(c => {
+      const active = !isCurDef && c.toLowerCase() === curLower;
+      return `<button type="button" class="color-dot ${active ? 'active' : ''}" style="background:${c};" onclick="${onColorSelect}('${c}')"></button>`;
     }).join('');
+    const customStyle = isCustomHex ? `background:${currentColorVal};` : '';
+    const customVal = isCustomHex ? currentColorVal : '#22c55e';
+    const customDot = `<label class="color-dot color-dot-custom ${isCustomHex ? 'active' : ''}" style="${customStyle}" title="Свой цвет"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><input type="color" value="${customVal}" oninput="this.parentElement.style.background=this.value" onchange="${onColorSelect}(this.value)" /></label>`;
+    document.getElementById(colorBoxId).innerHTML = autoDot + paletteDots + customDot;
   }
 
   function updateCreateCustomIconPreview() {
@@ -4506,16 +5019,17 @@
     const clr = document.getElementById('createCustomIconClear');
     const hint = document.getElementById('createCustomIconHint');
     if (!box) return;
+    const isDef = isDefaultInstColor(createColor);
+    box.style.borderColor = isDef ? 'var(--accent-glow)' : createColor;
+    box.style.background = isDef ? 'var(--accent-dim)' : hexToRgba(createColor, 0.16);
     if (createCustomIconUri) {
       box.innerHTML = `<img src="${createCustomIconUri}" alt="" />`;
-      box.style.borderColor = isDefaultInstColor(createColor) ? 'var(--accent)' : createColor;
+      box.style.borderColor = isDef ? 'var(--accent)' : createColor;
       if (clr) clr.style.display = 'inline-flex';
       if (hint) hint.textContent = 'Своя иконка выбрана (будет сохранена в сборку)';
     } else {
       box.innerHTML = getIconSvg(createIcon);
-      const isDef = isDefaultInstColor(createColor);
       box.style.color = isDef ? 'var(--accent)' : createColor;
-      box.style.borderColor = isDef ? 'var(--accent-glow)' : 'var(--border)';
       if (clr) clr.style.display = 'none';
       if (hint) hint.textContent = 'PNG, JPG, WEBP или GIF до 2 МБ';
     }
@@ -4540,20 +5054,17 @@
   function updateEditCustomIconPreview() {
     const box = document.getElementById('editCustomIconPreview');
     const clr = document.getElementById('editCustomIconClear');
-    const hint = document.getElementById('editCustomIconHint');
     if (!box) return;
+    const content = box.querySelector('.edit-icon-content') || box;
+    const isDef = isDefaultInstColor(editColor);
+    box.style.borderColor = isDef ? 'var(--accent)' : editColor;
+    box.style.background = isDef ? 'var(--accent-dim)' : hexToRgba(editColor, 0.16);
     if (editCustomIconUri) {
-      box.innerHTML = `<img src="${editCustomIconUri}" alt="" />`;
-      box.style.borderColor = isDefaultInstColor(editColor) ? 'var(--accent)' : editColor;
-      if (clr) clr.style.display = 'inline-flex';
-      if (hint) hint.textContent = 'Используется своя картинка';
+      content.innerHTML = `<img src="${editCustomIconUri}" alt="" />`;
+      if (clr) clr.style.display = 'inline';
     } else {
-      box.innerHTML = getIconSvg(editIcon);
-      const isDef = isDefaultInstColor(editColor);
-      box.style.color = isDef ? 'var(--accent)' : editColor;
-      box.style.borderColor = isDef ? 'var(--accent-glow)' : 'var(--border)';
+      content.innerHTML = getIconSvg(editIcon);
       if (clr) clr.style.display = 'none';
-      if (hint) hint.textContent = 'PNG, JPG, WEBP или GIF до 2 МБ';
     }
   }
   async function pickEditCustomIcon() {
@@ -5041,6 +5552,7 @@
   }
 
   function renderAll() {
+    applyBrowseViewMode();
     updateProfileSkin(state.username || '', state.active_account_type || '');
 
     const nickEl = document.getElementById('setNick');
@@ -5352,11 +5864,56 @@
     });
   }
 
+  function renderSidebarRecent() {
+    const wrap = document.getElementById('sidebarRecentWrap');
+    const listEl = document.getElementById('sidebarRecentList');
+    if (!wrap || !listEl) return;
+    const all = state.instances || [];
+    if (!all.length) {
+      wrap.style.display = 'none';
+      listEl.innerHTML = '';
+      return;
+    }
+    wrap.style.display = 'block';
+    const top = [...all]
+      .sort((a, b) => (b.last_played || '').localeCompare(a.last_played || ''))
+      .slice(0, 4);
+    listEl.innerHTML = top.map(inst => {
+      const isCustom = !isDefaultInstColor(inst.color);
+      const col = inst.color || '#1bd96a';
+      const icoStyle = isCustom
+        ? `background:${hexToRgba(col, 0.16)};color:${col};`
+        : `background:var(--accent-dim);color:var(--accent);`;
+      return `
+        <div class="sb-recent-item ${inst.is_running ? 'is-running' : ''}" onclick="openInstanceDetail('${esc(inst.id)}')" title="${esc(inst.name)} (${esc(inst.loader)} ${esc(inst.version)})">
+          <div class="sb-recent-ico" style="${icoStyle}">${renderInstBadgeContent(inst)}</div>
+          <span class="sb-recent-name">${esc(inst.name)}</span>
+          <button type="button" class="sb-recent-play" title="${inst.is_running ? 'Запущено' : 'Запустить'}" onclick="event.stopPropagation();launchInst('${esc(inst.id)}')">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function handlePosterImgLoad(img) {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    const poster = img.closest('.inst-poster');
+    if (!poster) return;
+    const isWide = (img.naturalWidth / img.naturalHeight) > 1.35;
+    poster.classList.toggle('poster-wide', isWide);
+    poster.classList.toggle('poster-square', !isWide);
+  }
+
   function renderInstances() {
     const grid = document.getElementById('instancesGrid');
     const toolbar = document.getElementById('libToolbar');
+    const navCount = document.getElementById('navLibCount');
+    const count = (state.instances || []).length;
+    if (navCount) navCount.textContent = count ? String(count) : '';
+    renderSidebarRecent();
     syncLibViewPills();
-    if (!state.instances.length) {
+    if (!count) {
       toolbar.style.display = 'none';
       grid.classList.remove('is-list');
       grid.innerHTML = `<div class="empty-box" style="grid-column:1/-1;">Сборок пока нет. Создайте первую через кнопку «Новая сборка».</div>`;
@@ -5419,42 +5976,54 @@
         </div>`;
       }
 
-      const hasCover = Boolean(inst.cover_uri);
-      const cardCoverClass = hasCover ? 'has-cover' : 'no-cover';
+      const posterImgSrc = inst.cover_uri || inst.icon_uri || '';
+      const hasPosterImg = Boolean(posterImgSrc);
+      const centerImgSrc = inst.icon_uri || inst.cover_uri || '';
+      const posterBg = hasPosterImg
+        ? `<img class="inst-poster-media" src="${posterImgSrc}" alt="" onload="handlePosterImgLoad(this)" />
+           <div class="inst-poster-center">
+             <div class="inst-poster-emblem"><img src="${centerImgSrc}" alt="" /></div>
+           </div>`
+        : `<div class="inst-poster-art"></div>
+           <div class="inst-poster-center">
+             <div class="inst-poster-emblem is-svg">${getIconSvg(inst.icon)}</div>
+           </div>`;
 
       return `
-      <div class="inst-card ${cardCoverClass}" style="${cardAccentVar}animation-delay:${Math.min(idx * 45, 250)}ms;">
-        ${hasCover ? `<div class="inst-cover-strip has-cover" style="background-image:url('${inst.cover_uri}');" onclick="openInstanceDetail('${esc(inst.id)}')"></div>` : ''}
-        <div class="inst-body">
-          <div class="inst-top" onclick="openInstanceDetail('${esc(inst.id)}')">
-            <div class="inst-badge" style="${badgeStyle}">${renderInstBadgeContent(inst)}</div>
-            <div class="inst-meta">
-              <div class="inst-name">${esc(inst.name)}</div>
-              <div class="inst-tags">
-                <span class="tag">${LOADER_ICONS[inst.loader] || ''} ${esc(inst.loader)} ${esc(inst.version)}</span>
-                ${inst.loader !== 'Vanilla' ? `<span class="tag">${inst.mods_count} мод.</span>` : ''}
-                ${inst.is_running ? `<span class="tag tag-running">● Играет</span>` : (inst.is_installed ? `<span class="tag tag-ready">Готова</span>` : '')}
-              </div>
-            </div>
+      <div class="inst-card ${hasPosterImg ? 'has-cover' : 'no-cover'}" style="${cardAccentVar}animation-delay:${Math.min(idx * 45, 250)}ms;">
+        <div class="inst-poster ${hasPosterImg ? 'poster-square' : 'poster-default'}" onclick="openInstanceDetail('${esc(inst.id)}')">
+          ${posterBg}
+          <div class="inst-poster-scrim"></div>
+          <div class="inst-poster-top">
+            <span class="inst-poster-loader">${LOADER_ICONS[inst.loader] || ''} ${esc(inst.loader)} ${esc(inst.version)}</span>
+            ${inst.is_running
+              ? `<span class="inst-poster-status is-running">Играет</span>`
+              : (inst.is_installed ? `<span class="inst-poster-status is-ready">Готова</span>` : '')}
           </div>
-          <div class="inst-actions">
-            <button class="btn btn-primary btn-play" onclick="launchInst('${esc(inst.id)}')">
-              <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-              ${inst.is_running ? 'Запущено' : 'Играть'}
-            </button>
-            <button class="btn btn-ghost btn-icon" title="Открыть сборку (моды, шейдеры, логи)" onclick="openInstanceDetail('${esc(inst.id)}')">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-            </button>
-            <button class="btn btn-ghost btn-icon" title="Папка сборки" onclick="window.pywebview.api.open_instance_folder('${esc(inst.id)}')">
+          <button type="button" class="inst-poster-play ${inst.is_running ? 'is-running' : ''}" onclick="event.stopPropagation();launchInst('${esc(inst.id)}')">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            ${inst.is_running ? 'Играет' : 'Играть'}
+          </button>
+        </div>
+        <div class="inst-card-foot">
+          <div class="inst-card-info" onclick="openInstanceDetail('${esc(inst.id)}')">
+            <div class="inst-name">${esc(inst.name)}</div>
+            <div class="inst-card-meta">${inst.loader !== 'Vanilla' ? `${inst.mods_count} мод. · ` : ''}${fmtPlaytime(inst.playtime_sec)}</div>
+          </div>
+          <div class="inst-card-util">
+            <button type="button" class="btn btn-ghost btn-icon" title="Папка сборки" onclick="event.stopPropagation();window.pywebview.api.open_instance_folder('${esc(inst.id)}')">
               <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
             </button>
-            <button class="btn btn-ghost btn-icon btn-danger" title="Удалить" onclick="askDeleteInst('${esc(inst.id)}')">
+            <button type="button" class="btn btn-ghost btn-icon btn-danger" title="Удалить" onclick="event.stopPropagation();askDeleteInst('${esc(inst.id)}')">
               <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
             </button>
           </div>
         </div>
       </div>`;
     }).join('');
+    grid.querySelectorAll('.inst-poster-media').forEach(img => {
+      if (img.complete && img.naturalWidth) handlePosterImgLoad(img);
+    });
   }
 
   // ---------------- Fullscreen Instance Detail View ----------------
@@ -6951,7 +7520,7 @@
 
     if (res.has_update) {
       const latest = res.latest_version || '';
-      const cur = res.current_version || '1.0.5';
+      const cur = res.current_version || '1.1.0';
       if (pill) pill.style.display = 'inline-flex';
       if (pillText) pillText.textContent = `↑ v${latest}`;
       if (dot) dot.style.display = 'inline-block';
@@ -6976,7 +7545,7 @@
     if (card) card.classList.remove('has-update');
     if (actions) actions.style.display = 'none';
     if (notesBox) notesBox.style.display = 'none';
-    const cur = res.current_version || '1.0.5';
+    const cur = res.current_version || '1.1.0';
     if (title) title.textContent = `Установлена актуальная версия (v${cur})`;
     if (sub) sub.textContent = 'Новых релизов на GitHub пока нет';
   }
@@ -7162,9 +7731,26 @@
     const box = document.getElementById('editRamBox');
     if (box) box.style.display = on ? 'block' : 'none';
   }
+  function syncEditJavaClearBtn() {
+    const inp = document.getElementById('editInstJava');
+    const btn = document.getElementById('editJavaClearBtn');
+    if (btn) btn.style.display = (inp && inp.value.trim()) ? 'inline-flex' : 'none';
+  }
+  function clearEditJava() {
+    const inp = document.getElementById('editInstJava');
+    if (inp) inp.value = '';
+    syncEditJavaClearBtn();
+  }
+  function applyEditResPreset(w, h) {
+    document.getElementById('editInstWidth').value = w > 0 ? w : '';
+    document.getElementById('editInstHeight').value = h > 0 ? h : '';
+  }
   async function pickEditJava() {
     const file = await window.pywebview.api.choose_java_file();
-    if (file) document.getElementById('editInstJava').value = file;
+    if (file) {
+      document.getElementById('editInstJava').value = file;
+      syncEditJavaClearBtn();
+    }
   }
   function applyG1gcPreset() {
     document.getElementById('editInstJvmArgs').value =
@@ -7177,7 +7763,7 @@
     if (!inst) return;
     editInstId = instId;
     editIcon = inst.icon || 'grass';
-    editColor = inst.color || '#1bd96a';
+    editColor = isDefaultInstColor(inst.color) ? 'auto' : inst.color;
     editCustomIconUri = inst.icon_uri || '';
     document.getElementById('editInstName').value = inst.name;
     document.getElementById('editInstServer').value = inst.server_address || '';
@@ -7188,6 +7774,7 @@
     updateEditRamUI(hasRam ? inst.ram_mb : (state.ram_mb || 4096));
 
     document.getElementById('editInstJava').value = inst.java_path || '';
+    syncEditJavaClearBtn();
     document.getElementById('editInstJvmArgs').value = inst.jvm_args || '';
     document.getElementById('editInstWidth').value = Number(inst.win_width || 0) > 0 ? inst.win_width : '';
     document.getElementById('editInstHeight').value = Number(inst.win_height || 0) > 0 ? inst.win_height : '';
@@ -7409,7 +7996,7 @@
       do {
         settingsSavePending = false;
         const theme = document.documentElement.getAttribute('data-theme') || 'emerald';
-        const glow = document.getElementById('setAmbientGlow').checked;
+        const glow = false;
         const frameless = true;
         const autoDeps = document.getElementById('setAutoDeps').checked;
         const hideOnLaunch = document.getElementById('setHideOnLaunch').checked;
@@ -7895,6 +8482,37 @@
   }
 
   // ---- Content Browser ----
+  let browseViewMode = (function() {
+    try {
+      const saved = localStorage.getItem('greenprism_browse_view');
+      return (saved === 'grid2' || saved === 'grid3') ? saved : 'list';
+    } catch (_e) {
+      return 'list';
+    }
+  })();
+
+  function applyBrowseViewMode() {
+    const isGrid = browseViewMode === 'grid2' || browseViewMode === 'grid3';
+    ['modsResults', 'mpResults'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.toggle('is-grid', isGrid);
+      el.classList.toggle('cols-2', browseViewMode === 'grid2');
+      el.classList.toggle('cols-3', browseViewMode === 'grid3');
+    });
+    document.querySelectorAll('.browse-view-pills button[data-bview]').forEach(b => {
+      b.classList.toggle('active', b.dataset.bview === browseViewMode);
+    });
+  }
+
+  function setBrowseViewMode(mode) {
+    browseViewMode = (mode === 'grid2' || mode === 'grid3') ? mode : 'list';
+    try {
+      localStorage.setItem('greenprism_browse_view', browseViewMode);
+    } catch (_e) {}
+    applyBrowseViewMode();
+  }
+
   function populateTargetSelect(preferId) {
     const sel = document.getElementById('targetInstanceSelect');
     const prev = preferId || sel.value;

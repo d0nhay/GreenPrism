@@ -15,7 +15,7 @@ mod embedded_cf {
     include!(concat!(env!("OUT_DIR"), "/embedded_cf.rs"));
 }
 
-pub const USER_AGENT: &str = "GreenPrismLauncher/1.0.5 (rust-tauri)";
+pub const USER_AGENT: &str = "GreenPrismLauncher/1.1.0 (rust-tauri)";
 pub const VERSIONS_CACHE_TTL: f64 = 6.0 * 3600.0;
 
 pub fn content_folder(content_type: &str) -> &'static str {

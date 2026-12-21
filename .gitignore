@@ -4,5 +4,6 @@ src-tauri/target/
 src-tauri/gen/
 release_out/
 GreenPrism.exe
+GreenPrism_*.exe
 *.tmp
 *.bak
