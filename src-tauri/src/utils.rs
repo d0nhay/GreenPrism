@@ -875,3 +875,436 @@ pub fn strip_mc_motd(desc: &Value) -> String {
         _ => String::new(),
     }
 }
+
+fn should_skip_translate(text: &str, target: &str) -> bool {
+    let trimmed = text.trim();
+    if trimmed.len() < 2 {
+        return true;
+    }
+    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+        return true;
+    }
+    let mut alpha = 0usize;
+    let mut cyr = 0usize;
+    for ch in trimmed.chars() {
+        if ch.is_alphabetic() {
+            alpha += 1;
+            if ('\u{0400}'..='\u{04FF}').contains(&ch) {
+                cyr += 1;
+            }
+        }
+    }
+    if alpha == 0 {
+        return true;
+    }
+    if target == "ru" && cyr * 100 >= alpha * 35 {
+        return true;
+    }
+    false
+}
+
+async fn google_translate_single(
+    client: &reqwest::Client,
+    text: &str,
+    target: &str,
+) -> Result<String, String> {
+    let resp = client
+        .post("https://translate.googleapis.com/translate_a/single")
+        .query(&[("client", "gtx"), ("sl", "auto"), ("tl", target), ("dt", "t")])
+        .header(
+            reqwest::header::USER_AGENT,
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        )
+        .form(&[("q", text)])
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status().as_u16()));
+    }
+
+    let root: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let mut out = String::new();
+    if let Some(segs) = root.get(0).and_then(|v| v.as_array()) {
+        for seg in segs {
+            if let Some(piece) = seg.get(0).and_then(|v| v.as_str()) {
+                out.push_str(piece);
+            }
+        }
+    }
+    if out.is_empty() {
+        return Err("Empty translation response".to_string());
+    }
+    Ok(out)
+}
+
+fn google_cooldown_cell() -> &'static std::sync::Mutex<Option<Instant>> {
+    static GOOGLE_COOLDOWN_UNTIL: OnceLock<std::sync::Mutex<Option<Instant>>> = OnceLock::new();
+    GOOGLE_COOLDOWN_UNTIL.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+fn is_google_in_cooldown() -> bool {
+    let guard = google_cooldown_cell()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    match *guard {
+        Some(until) => Instant::now() < until,
+        None => false,
+    }
+}
+
+fn trip_google_cooldown() {
+    let mut guard = google_cooldown_cell()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    *guard = Some(Instant::now() + std::time::Duration::from_secs(600));
+}
+
+fn unescape_basic_html(s: &str) -> String {
+    s.replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&#x27;", "'")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+}
+
+fn split_for_mymemory(text: &str, max_chars: usize) -> Vec<String> {
+    let mut parts: Vec<String> = Vec::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        let total = rest.chars().count();
+        if total <= max_chars {
+            parts.push(rest.to_string());
+            break;
+        }
+        let mut split_byte = rest.len();
+        let mut count = 0usize;
+        let mut last_nl = None;
+        let mut last_sent = None;
+        let mut last_space = None;
+        let mut prev_ch = '\0';
+        for (idx, ch) in rest.char_indices() {
+            if count >= max_chars {
+                split_byte = idx;
+                break;
+            }
+            if ch == '\n' {
+                last_nl = Some(idx + ch.len_utf8());
+            } else if ch == ' ' {
+                last_space = Some(idx + 1);
+                if matches!(prev_ch, '.' | '!' | '?' | ';' | ':') {
+                    last_sent = Some(idx + 1);
+                }
+            }
+            prev_ch = ch;
+            count += 1;
+        }
+        let cut = last_nl
+            .filter(|&p| p >= max_chars / 3)
+            .or_else(|| last_sent.filter(|&p| p >= max_chars / 3))
+            .or_else(|| last_space.filter(|&p| p >= max_chars / 4))
+            .unwrap_or(split_byte);
+        let head = &rest[..cut];
+        if !head.is_empty() {
+            parts.push(head.to_string());
+        }
+        rest = &rest[cut..];
+    }
+    parts
+}
+
+async fn mymemory_translate_piece(
+    client: &reqwest::Client,
+    piece: &str,
+    target: &str,
+) -> Result<String, String> {
+    if piece.trim().is_empty() {
+        return Ok(piece.to_string());
+    }
+    let langpair = format!("en|{}", target);
+    let resp = client
+        .get("https://api.mymemory.translated.net/get")
+        .query(&[("q", piece), ("langpair", langpair.as_str())])
+        .header(
+            reqwest::header::USER_AGENT,
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        )
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !resp.status().is_success() {
+        return Err(format!("MyMemory HTTP {}", resp.status().as_u16()));
+    }
+
+    let root: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let status_ok = match root.get("responseStatus") {
+        Some(Value::Number(n)) => n.as_i64() == Some(200),
+        Some(Value::String(s)) => s == "200",
+        _ => false,
+    };
+    if !status_ok {
+        let details = root
+            .get("responseDetails")
+            .and_then(|v| v.as_str())
+            .unwrap_or("MyMemory error");
+        return Err(details.to_string());
+    }
+
+    let tr = root
+        .get("responseData")
+        .and_then(|d| d.get("translatedText"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let up = tr.to_uppercase();
+    if tr.is_empty()
+        || up.starts_with("MYMEMORY WARNING:")
+        || up.starts_with("QUERY LENGTH LIMIT")
+    {
+        return Err(if tr.is_empty() {
+            "Empty MyMemory response".to_string()
+        } else {
+            tr
+        });
+    }
+    Ok(unescape_basic_html(&tr))
+}
+
+async fn mymemory_translate_single(
+    client: &reqwest::Client,
+    text: &str,
+    target: &str,
+) -> Result<String, String> {
+    if text.chars().count() <= 450 {
+        return mymemory_translate_piece(client, text, target).await;
+    }
+    let pieces = split_for_mymemory(text, 440);
+    let mut out = String::new();
+    for piece in pieces {
+        let tr = mymemory_translate_piece(client, &piece, target).await?;
+        if !out.is_empty() && !out.ends_with('\n') && !tr.starts_with('\n') && !out.ends_with(' ') {
+            out.push(' ');
+        }
+        out.push_str(&tr);
+    }
+    Ok(out)
+}
+
+async fn translate_provider_chunk(
+    client: &reqwest::Client,
+    text: &str,
+    target: &str,
+) -> Result<String, String> {
+    if !is_google_in_cooldown() {
+        match google_translate_single(client, text, target).await {
+            Ok(tr) => return Ok(tr),
+            Err(_) => {
+                trip_google_cooldown();
+            }
+        }
+    }
+    mymemory_translate_single(client, text, target).await
+}
+
+pub async fn translate_texts(st: &AppState, args: &[Value]) -> Value {
+    static TRANSLATE_CACHE: OnceLock<std::sync::Mutex<HashMap<String, String>>> = OnceLock::new();
+    static MARKER_RE: OnceLock<Regex> = OnceLock::new();
+
+    let texts: Vec<String> = match args.first().and_then(|v| v.as_array()) {
+        Some(arr) => arr
+            .iter()
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .collect(),
+        None => return json!({ "ok": true, "translations": [] }),
+    };
+    if texts.is_empty() {
+        return json!({ "ok": true, "translations": [] });
+    }
+
+    let target = args
+        .get(1)
+        .and_then(|v| v.as_str())
+        .unwrap_or("ru")
+        .trim()
+        .to_lowercase();
+    let target = if target.is_empty() {
+        "ru".to_string()
+    } else {
+        target
+    };
+
+    let cache = TRANSLATE_CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()));
+    let marker_re = MARKER_RE.get_or_init(|| Regex::new(r"\[\[\s*(\d+)\s*\]\]").unwrap());
+
+    let mut results: Vec<Option<String>> = vec![None; texts.len()];
+    let mut pending: Vec<(usize, String)> = Vec::new();
+
+    {
+        let guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+        for (i, t) in texts.iter().enumerate() {
+            if should_skip_translate(t, &target) {
+                results[i] = Some(t.clone());
+                continue;
+            }
+            let key = format!("{}\n{}", target, t);
+            if let Some(hit) = guard.get(&key) {
+                results[i] = Some(hit.clone());
+            } else {
+                pending.push((i, t.clone()));
+            }
+        }
+    }
+
+    let had_pending = !pending.is_empty();
+
+    // Keep chunks <= 420 chars so they fit MyMemory's 500-char limit natively without re-chunking
+    let mut chunks: Vec<Vec<(usize, String)>> = Vec::new();
+    let mut cur: Vec<(usize, String)> = Vec::new();
+    let mut cur_len = 0usize;
+    for item in pending {
+        let add_len = item.1.chars().count() + 10;
+        if !cur.is_empty() && (cur_len + add_len > 420 || cur.len() >= 12) {
+            chunks.push(std::mem::take(&mut cur));
+            cur_len = 0;
+        }
+        cur_len += add_len;
+        cur.push(item);
+    }
+    if !cur.is_empty() {
+        chunks.push(cur);
+    }
+
+    let http = &st.http;
+    let target_ref = target.as_str();
+    let chunk_outcomes: Vec<(Vec<(usize, String)>, bool, String)> =
+        futures_util::stream::iter(chunks)
+            .map(|chunk| async move {
+                let mut translated_items: Vec<(usize, String)> = Vec::new();
+                let mut ok = false;
+                let mut last_err = String::new();
+
+                if chunk.len() == 1 {
+                    let (orig_idx, text) = &chunk[0];
+                    match translate_provider_chunk(http, text, target_ref).await {
+                        Ok(tr) => {
+                            ok = true;
+                            translated_items.push((*orig_idx, tr));
+                        }
+                        Err(e) => {
+                            last_err = e;
+                        }
+                    }
+                    return (translated_items, ok, last_err);
+                }
+
+                let mut joined = String::new();
+                for (k, (_, text)) in chunk.iter().enumerate() {
+                    if k > 0 {
+                        joined.push_str("\n\n");
+                    }
+                    joined.push_str(&format!("[[{}]]\n{}", k, text));
+                }
+
+                let mut missing_indices: Vec<usize> = Vec::new();
+                match translate_provider_chunk(http, &joined, target_ref).await {
+                    Ok(raw_tr) => {
+                        let mut extracted: HashMap<usize, String> = HashMap::new();
+                        let matches: Vec<_> = marker_re.captures_iter(&raw_tr).collect();
+                        for (m_idx, cap) in matches.iter().enumerate() {
+                            let full = cap.get(0).unwrap();
+                            let seg_k = cap
+                                .get(1)
+                                .and_then(|m| m.as_str().parse::<usize>().ok());
+                            let start = full.end();
+                            let end = if m_idx + 1 < matches.len() {
+                                matches[m_idx + 1].get(0).unwrap().start()
+                            } else {
+                                raw_tr.len()
+                            };
+                            if let Some(k) = seg_k {
+                                let piece = raw_tr[start..end].trim().to_string();
+                                if !piece.is_empty() {
+                                    extracted.insert(k, piece);
+                                }
+                            }
+                        }
+
+                        for (k, (orig_idx, _)) in chunk.iter().enumerate() {
+                            if let Some(tr) = extracted.remove(&k) {
+                                ok = true;
+                                translated_items.push((*orig_idx, tr));
+                            } else {
+                                missing_indices.push(k);
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        last_err = e;
+                        missing_indices = (0..chunk.len()).collect();
+                    }
+                }
+
+                for k in missing_indices {
+                    let (orig_idx, orig_text) = &chunk[k];
+                    match translate_provider_chunk(http, orig_text, target_ref).await {
+                        Ok(tr) => {
+                            ok = true;
+                            translated_items.push((*orig_idx, tr));
+                        }
+                        Err(e) => {
+                            last_err = e;
+                        }
+                    }
+                }
+
+                (translated_items, ok, last_err)
+            })
+            .buffer_unordered(4)
+            .collect()
+            .await;
+
+    let mut new_entries: Vec<(String, String)> = Vec::new();
+    let mut any_ok = false;
+    let mut last_err = String::new();
+    for (items, ok, err) in chunk_outcomes {
+        if ok {
+            any_ok = true;
+        }
+        if !err.is_empty() {
+            last_err = err;
+        }
+        for (orig_idx, tr) in items {
+            let orig_text = &texts[orig_idx];
+            results[orig_idx] = Some(tr.clone());
+            new_entries.push((format!("{}\n{}", target, orig_text), tr));
+        }
+    }
+
+    if !new_entries.is_empty() {
+        let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.len() > 4000 {
+            guard.clear();
+        }
+        for (k, v) in new_entries {
+            guard.insert(k, v);
+        }
+    }
+
+    if had_pending && !any_ok {
+        return json!({ "ok": false, "error": last_err });
+    }
+
+    let final_vec: Vec<String> = results
+        .into_iter()
+        .enumerate()
+        .map(|(i, opt)| opt.unwrap_or_else(|| texts[i].clone()))
+        .collect();
+    json!({ "ok": true, "translations": final_vec })
+}

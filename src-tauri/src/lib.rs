@@ -289,6 +289,7 @@ async fn api_dispatch(
             let item = arg_val(&args, 0);
             content::get_project_details(&st, &item, &arg_str(&args, 1)).await
         }
+        "translate_texts" => utils::translate_texts(&st, &args).await,
         "get_project_versions" => {
             let item = arg_val(&args, 0);
             content::get_project_versions(&st, &item, &arg_str(&args, 1), arg_bool(&args, 2, false))
