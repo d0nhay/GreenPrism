@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Rust-Tauri%20v2-orange?logo=rust&logoColor=white" alt="Rust + Tauri v2" />
-  <img src="https://img.shields.io/badge/Version-1.2.0-1bd96a" alt="v1.2.0" />
+  <img src="https://img.shields.io/badge/Version-1.2.1-1bd96a" alt="v1.2.1" />
   <img src="https://img.shields.io/badge/License-MIT-1bd96a" alt="MIT License" />
 </p>
 

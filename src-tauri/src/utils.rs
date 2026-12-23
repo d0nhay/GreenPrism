@@ -660,6 +660,79 @@ pub fn extract_jar_metadata(full_path: &Path) -> Value {
     meta
 }
 
+pub fn extract_jar_homepage(full_path: &Path) -> Option<String> {
+    let valid_http = |s: &str| -> Option<String> {
+        let t = s.trim();
+        if t.starts_with("http://") || t.starts_with("https://") {
+            Some(t.to_string())
+        } else {
+            None
+        }
+    };
+    let f = File::open(full_path).ok()?;
+    let mut zf = ZipArchive::new(f).ok()?;
+
+    // 1. fabric.mod.json
+    if let Some(raw) = read_zip_entry_bytes(&mut zf, "fabric.mod.json", 512 * 1024) {
+        if let Ok(text) = String::from_utf8(raw) {
+            if let Ok(v) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) {
+                if let Some(u) = v
+                    .pointer("/contact/homepage")
+                    .or_else(|| v.pointer("/contact/sources"))
+                    .and_then(|x| x.as_str())
+                    .and_then(valid_http)
+                {
+                    return Some(u);
+                }
+            }
+        }
+    }
+
+    // 2. quilt.mod.json
+    if let Some(raw) = read_zip_entry_bytes(&mut zf, "quilt.mod.json", 512 * 1024) {
+        if let Ok(text) = String::from_utf8(raw) {
+            if let Ok(v) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) {
+                if let Some(u) = v
+                    .pointer("/quilt_loader/metadata/contact/homepage")
+                    .or_else(|| v.pointer("/quilt_loader/metadata/contact/sources"))
+                    .and_then(|x| x.as_str())
+                    .and_then(valid_http)
+                {
+                    return Some(u);
+                }
+            }
+        }
+    }
+
+    // 3. META-INF/neoforge.mods.toml / META-INF/mods.toml
+    for toml_name in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
+        if let Some(raw) = read_zip_entry_bytes(&mut zf, toml_name, 512 * 1024) {
+            let text = String::from_utf8_lossy(&raw);
+            if let Ok(val) = toml::from_str::<toml::Value>(&text) {
+                let first_url = val
+                    .get("mods")
+                    .and_then(|m| m.as_array())
+                    .and_then(|a| a.first())
+                    .and_then(|first| first.get("displayURL"))
+                    .and_then(|x| x.as_str())
+                    .and_then(valid_http);
+                if first_url.is_some() {
+                    return first_url;
+                }
+                if let Some(root_url) = val
+                    .get("displayURL")
+                    .and_then(|x| x.as_str())
+                    .and_then(valid_http)
+                {
+                    return Some(root_url);
+                }
+            }
+        }
+    }
+
+    None
+}
+
 pub fn extract_pack_metadata(full_path: &Path) -> Value {
     let mut desc = String::new();
     let mut icon = String::new();

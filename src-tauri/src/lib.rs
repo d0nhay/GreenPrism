@@ -209,6 +209,15 @@ async fn api_dispatch(
             accounts::get_skin_texture(&st, &arg_str(&args, 0), at.as_deref()).await
         }
         "pick_local_skin_file" => accounts::pick_local_skin_file().await,
+        "get_mc_cosmetics" => accounts::get_mc_cosmetics(&st).await,
+        "upload_mc_skin_file" => accounts::upload_mc_skin_file(&st, &arg_str(&args, 0)).await,
+        "apply_saved_skin" => {
+            let vo = arg_opt_str(&args, 1);
+            accounts::apply_saved_skin(&st, &arg_str(&args, 0), vo.as_deref()).await
+        }
+        "set_mc_skin_variant" => accounts::set_mc_skin_variant(&st, &arg_str(&args, 0)).await,
+        "delete_saved_skin" => accounts::delete_saved_skin(&st, &arg_str(&args, 0)),
+        "set_mc_cape" => accounts::set_mc_cape(&st, &arg_str(&args, 0)).await,
 
         // Logs
         "get_instance_logs" => {
@@ -238,6 +247,14 @@ async fn api_dispatch(
             };
             content::get_instance_content(&st, &arg_str(&args, 0), &ctype)
         }
+        "enrich_instance_content" => {
+            let ctype = if args.len() >= 2 {
+                arg_str(&args, 1)
+            } else {
+                "mod".to_string()
+            };
+            content::enrich_instance_content(&st, &arg_str(&args, 0), &ctype).await
+        }
         "toggle_content_item" => content::toggle_content_item(
             &st,
             &arg_str(&args, 0),
@@ -263,6 +280,26 @@ async fn api_dispatch(
                 "mod".to_string()
             };
             content::import_local_content(&st, &arg_str(&args, 0), &ctype).await
+        }
+        "open_installed_content_link" => {
+            content::open_installed_content_link(
+                &st,
+                &arg_str(&args, 0),
+                &arg_str(&args, 1),
+                &arg_str(&args, 2),
+                &arg_str(&args, 3),
+            )
+            .await
+        }
+        "resolve_installed_project" => {
+            content::resolve_installed_project(
+                &st,
+                &arg_str(&args, 0),
+                &arg_str(&args, 1),
+                &arg_str(&args, 2),
+                &arg_str(&args, 3),
+            )
+            .await
         }
         "search_content" => {
             let sort = if args.len() >= 6 {

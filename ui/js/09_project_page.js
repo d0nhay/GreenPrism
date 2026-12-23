@@ -12,6 +12,7 @@
 
   // ---------------- v7.0 Full Project Page (Markdown + Gallery + Changelog) ----------------
   let projModalIdx = null;
+  let projModalInstId = null;
   let projModalItem = null;
   let projDetailsCache = null;
   let projActiveTab = 'desc';
@@ -523,8 +524,14 @@
     const item = lastSearchItems[idx];
     const instId = document.getElementById('targetInstanceSelect').value;
     if (!item || !instId) return;
+    await openProjectModalForItem(item, instId, idx);
+  }
+
+  async function openProjectModalForItem(item, instId, idx = null) {
+    if (!item || !instId) return;
 
     projModalIdx = idx;
+    projModalInstId = instId;
     projModalItem = item;
     projDetailsCache = null;
     projActiveTab = 'desc';
@@ -539,7 +546,7 @@
     sumEl.textContent = item.description || '';
     _updateProjTranslateBtn();
 
-    document.getElementById('projTitle').textContent = item.title;
+    document.getElementById('projTitle').textContent = item.title || '';
     document.getElementById('projIcon').src = item.icon_url || '';
     document.getElementById('projIcon').style.display = item.icon_url ? 'block' : 'none';
     document.getElementById('projHeroBg').style.backgroundImage = item.icon_url ? `url('${item.icon_url}')` : 'none';
@@ -559,7 +566,10 @@
     ibtn.style.color = '';
     ibtn.textContent = installed ? '✓ Установлено' : 'Установить';
 
-    document.getElementById('projMetaTags').innerHTML = `<span class="tag">⬇ ${fmtNum(item.downloads)}</span><span class="tag">by ${esc(item.author)}</span>`;
+    const initTags = [];
+    if (item.downloads) initTags.push(`<span class="tag">⬇ ${fmtNum(item.downloads)}</span>`);
+    if (item.author) initTags.push(`<span class="tag">by ${esc(item.author)}</span>`);
+    document.getElementById('projMetaTags').innerHTML = initTags.join('');
     document.getElementById('projLinks').innerHTML = '';
     document.getElementById('projBodyScroll').innerHTML = '<div class="skeleton" style="height:140px;margin-bottom:12px;"></div><div class="skeleton" style="height:90px;"></div>';
 
@@ -575,8 +585,20 @@
     }
 
     projDetailsCache = res;
+    if (res.title) document.getElementById('projTitle').textContent = res.title;
+    if (res.description) {
+      sumEl.dataset.origText = res.description;
+      delete sumEl.dataset.ruText;
+      sumEl.textContent = res.description;
+    }
+    if (res.icon_url) {
+      document.getElementById('projIcon').src = res.icon_url;
+      document.getElementById('projIcon').style.display = 'block';
+    }
     if (res.gallery && res.gallery.length) {
       document.getElementById('projHeroBg').style.backgroundImage = `url('${res.gallery[0].url}')`;
+    } else if (res.icon_url) {
+      document.getElementById('projHeroBg').style.backgroundImage = `url('${res.icon_url}')`;
     }
 
     const tags = [
@@ -610,6 +632,7 @@
     projTranslateLoading = false;
     document.getElementById('projectModal').classList.remove('open');
     projModalItem = null;
+    projModalInstId = null;
   }
 
   function setProjTab(tab) {
@@ -677,8 +700,11 @@
 
   function openVersionsFromProject() {
     const idx = projModalIdx;
+    const it = projModalItem;
+    const iid = projModalInstId;
     closeProjectModal();
     if (idx !== null) openVersionsModal(idx);
+    else if (it && iid && typeof openVersionsModalForItem === 'function') openVersionsModalForItem(it, iid, null);
   }
 
   async function installFromProjectModal() {

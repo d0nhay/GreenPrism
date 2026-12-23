@@ -1,8 +1,11 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use futures_util::stream::{self, StreamExt};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::fs;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -22,6 +25,14 @@ const XBL_AUTH_URL: &str = "https://user.auth.xboxlive.com/user/authenticate";
 const XSTS_AUTH_URL: &str = "https://xsts.auth.xboxlive.com/xsts/authorize";
 const MC_LOGIN_URL: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
 const MC_PROFILE_URL: &str = "https://api.minecraftservices.com/minecraft/profile";
+const MC_SKINS_URL: &str = "https://api.minecraftservices.com/minecraft/profile/skins";
+const MC_CAPE_ACTIVE_URL: &str = "https://api.minecraftservices.com/minecraft/profile/capes/active";
+
+static CAPE_TEX_CACHE: OnceLock<RwLock<HashMap<String, String>>> = OnceLock::new();
+
+fn cape_tex_cache() -> &'static RwLock<HashMap<String, String>> {
+    CAPE_TEX_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+}
 
 fn now_unix_sec() -> i64 {
     SystemTime::now()
@@ -1385,4 +1396,857 @@ pub async fn pick_local_skin_file() -> Value {
         return json!({ "ok": false, "error": "Выбери корректный PNG-файл скина" });
     }
     json!({ "ok": true, "uri": uri })
+}
+
+// ---------------- Mojang Skins & Capes + Local Wardrobe ----------------
+
+fn normalize_skin_variant(variant: &str) -> &'static str {
+    if variant.trim().eq_ignore_ascii_case("slim") {
+        "slim"
+    } else {
+        "classic"
+    }
+}
+
+fn is_valid_skin_id(skin_id: &str) -> bool {
+    !skin_id.is_empty()
+        && skin_id.len() <= 80
+        && skin_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn wardrobe_dir(state: &AppState) -> PathBuf {
+    let dir = state.base_dir.join("skins_wardrobe");
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
+fn validate_skin_png(bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() < 24 || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err("Выбери корректный PNG-файл скина.".to_string());
+    }
+    if bytes.len() > 24 * 1024 {
+        return Err("Файл скина слишком большой (максимум 24 КБ для Mojang).".to_string());
+    }
+    // PNG IHDR starts at byte 8 (4 len + 4 "IHDR" + 4 width + 4 height)
+    if &bytes[12..16] != b"IHDR" {
+        return Err("Повреждённый заголовок PNG-файла.".to_string());
+    }
+    let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
+    if width != 64 || (height != 64 && height != 32) {
+        return Err(format!(
+            "Нужен размер 64×64 или 64×32 px (сейчас {}×{}).",
+            width, height
+        ));
+    }
+    Ok(())
+}
+
+async fn ensure_active_msa_token(state: &AppState) -> Result<(Value, String), String> {
+    let active = state
+        .get_active_account()
+        .ok_or_else(|| "Сначала войдите в аккаунт Microsoft.".to_string())?;
+    if active.get("type").and_then(|v| v.as_str()) != Some("msa") {
+        return Err("Смена скина и плаща доступна только для лицензионного аккаунта Microsoft.".to_string());
+    }
+    let refreshed = refresh_msa_account(state, active, None).await?;
+    let token = refreshed
+        .get("access_token")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if token.is_empty() {
+        return Err("Токен Minecraft пуст. Войдите в Microsoft заново.".to_string());
+    }
+    Ok((refreshed, token))
+}
+
+fn extract_active_skin_from_profile(prof: &Value) -> (String, String) {
+    prof.get("skins")
+        .and_then(|v| v.as_array())
+        .and_then(|arr| {
+            arr.iter()
+                .find(|s| s.get("state").and_then(|v| v.as_str()) == Some("ACTIVE"))
+                .or_else(|| arr.first())
+        })
+        .map(|s| {
+            let url = s
+                .get("url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let var = if s
+                .get("variant")
+                .and_then(|v| v.as_str())
+                .map(|x| x.eq_ignore_ascii_case("slim"))
+                .unwrap_or(false)
+            {
+                "slim"
+            } else {
+                "classic"
+            };
+            (url, var.to_string())
+        })
+        .unwrap_or_else(|| (String::new(), "classic".to_string()))
+}
+
+fn extract_mojang_err(status: reqwest::StatusCode, body_text: &str) -> String {
+    if let Ok(v) = serde_json::from_str::<Value>(body_text) {
+        if let Some(m) = v
+            .get("errorMessage")
+            .or_else(|| v.get("message"))
+            .or_else(|| v.get("error"))
+            .and_then(|x| x.as_str())
+        {
+            if !m.trim().is_empty() {
+                return format!("Mojang: {}", m.trim());
+            }
+        }
+    }
+    format!("Mojang вернул HTTP {}", status.as_u16())
+}
+
+async fn upload_skin_bytes_to_mojang(
+    state: &AppState,
+    mc_token: &str,
+    png_bytes: &[u8],
+    variant: &str,
+) -> Result<Value, String> {
+    let norm_var = normalize_skin_variant(variant);
+    let boundary = format!("----GreenPrismSkin{}", uuid::Uuid::new_v4().simple());
+    let mut body = Vec::with_capacity(png_bytes.len() + 512);
+    body.extend_from_slice(
+        format!(
+            "--{b}\r\nContent-Disposition: form-data; name=\"variant\"\r\n\r\n{v}\r\n",
+            b = boundary,
+            v = norm_var
+        )
+        .as_bytes(),
+    );
+    body.extend_from_slice(
+        format!(
+            "--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\nContent-Type: image/png\r\n\r\n",
+            b = boundary
+        )
+        .as_bytes(),
+    );
+    body.extend_from_slice(png_bytes);
+    body.extend_from_slice(format!("\r\n--{b}--\r\n", b = boundary).as_bytes());
+
+    let resp = state
+        .http
+        .post(MC_SKINS_URL)
+        .header("Authorization", format!("Bearer {}", mc_token))
+        .header(
+            "Content-Type",
+            format!("multipart/form-data; boundary={}", boundary),
+        )
+        .timeout(Duration::from_secs(20))
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| format!("Ошибка отправки скина в Mojang: {}", e))?;
+
+    let status = resp.status();
+    let text = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(extract_mojang_err(status, &text));
+    }
+    Ok(serde_json::from_str::<Value>(&text).unwrap_or_else(|_| json!({})))
+}
+
+fn update_msa_skin_state(
+    state: &AppState,
+    account_id: &str,
+    username: &str,
+    skin_url: &str,
+    variant: &str,
+    skin_uri: &str,
+) {
+    let norm_var = normalize_skin_variant(variant);
+    {
+        let mut cfg = state.config.write().unwrap();
+        if let Some(arr) = cfg.get_mut("accounts").and_then(|v| v.as_array_mut()) {
+            if let Some(slot) = arr
+                .iter_mut()
+                .find(|a| a.get("id").and_then(|v| v.as_str()) == Some(account_id))
+            {
+                if !skin_url.is_empty() {
+                    slot["skin_url"] = json!(skin_url);
+                }
+                slot["skin_variant"] = json!(norm_var);
+            }
+        }
+        AppState::sync_profiles_legacy(&mut cfg);
+    }
+    state.save_config();
+
+    let mut cache = state.skin_cache.write().unwrap();
+    let key = ("msa".to_string(), username.to_lowercase());
+    if !skin_uri.is_empty() {
+        cache.insert(
+            key,
+            json!({ "uri": skin_uri, "slim": norm_var == "slim", "source": "mojang" }),
+        );
+    } else {
+        cache.remove(&key);
+    }
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
+
+fn save_skin_to_wardrobe(state: &AppState, name: &str, variant: &str, png_bytes: &[u8]) -> String {
+    let dir = wardrobe_dir(state);
+    let hash = sha256_hex(png_bytes);
+    let norm_var = normalize_skin_variant(variant);
+    let clean_name = {
+        let t = name.trim();
+        let truncated: String = t.chars().take(32).collect();
+        if truncated.is_empty() {
+            "Скин".to_string()
+        } else {
+            truncated
+        }
+    };
+
+    let result_id = {
+        let mut cfg = state.config.write().unwrap();
+        let mut list = cfg
+            .get("saved_skins")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+
+        if let Some(pos) = list
+            .iter()
+            .position(|e| e.get("sha256").and_then(|v| v.as_str()) == Some(hash.as_str()))
+        {
+            let mut item = list.remove(pos);
+            let id = item
+                .get("id")
+                .and_then(|v| v.as_str())
+                .filter(|s| is_valid_skin_id(s))
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| format!("skin_{}", &hash[..12]));
+            let fp = dir.join(format!("{}.png", id));
+            if !fp.exists() {
+                let _ = fs::write(&fp, png_bytes);
+            }
+            item["id"] = json!(id);
+            item["variant"] = json!(norm_var);
+            list.insert(0, item);
+            cfg["saved_skins"] = Value::Array(list);
+            id
+        } else {
+            let id = format!("skin_{}_{}", now_unix_sec(), &hash[..8]);
+            let fp = dir.join(format!("{}.png", id));
+            let _ = fs::write(&fp, png_bytes);
+            list.insert(
+                0,
+                json!({
+                    "id": id,
+                    "name": clean_name,
+                    "variant": norm_var,
+                    "sha256": hash,
+                    "created_at": now_unix_sec()
+                }),
+            );
+            while list.len() > 40 {
+                if let Some(removed) = list.pop() {
+                    if let Some(rid) = removed.get("id").and_then(|v| v.as_str()) {
+                        if is_valid_skin_id(rid) {
+                            let _ = fs::remove_file(dir.join(format!("{}.png", rid)));
+                        }
+                    }
+                }
+            }
+            cfg["saved_skins"] = Value::Array(list);
+            id
+        }
+    };
+    state.save_config();
+    result_id
+}
+
+fn update_wardrobe_variant_by_hash(state: &AppState, hash: &str, variant: &str) {
+    let norm_var = normalize_skin_variant(variant);
+    let mut changed = false;
+    {
+        let mut cfg = state.config.write().unwrap();
+        if let Some(arr) = cfg.get_mut("saved_skins").and_then(|v| v.as_array_mut()) {
+            for item in arr.iter_mut() {
+                if item.get("sha256").and_then(|v| v.as_str()) == Some(hash) {
+                    item["variant"] = json!(norm_var);
+                    changed = true;
+                }
+            }
+        }
+    }
+    if changed {
+        state.save_config();
+    }
+}
+
+fn list_saved_skins_with_uris(state: &AppState, current_sha256: Option<&str>) -> Vec<Value> {
+    let dir = wardrobe_dir(state);
+    let entries = {
+        let cfg = state.config.read().unwrap();
+        cfg.get("saved_skins")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default()
+    };
+
+    let mut out = Vec::new();
+    for item in entries {
+        let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("");
+        if !is_valid_skin_id(id) {
+            continue;
+        }
+        let fp = dir.join(format!("{}.png", id));
+        let Ok(bytes) = fs::read(&fp) else {
+            continue;
+        };
+        let uri = image_bytes_to_data_uri(&bytes, 128 * 1024);
+        if uri.is_empty() {
+            continue;
+        }
+        let hash = item
+            .get("sha256")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let is_current = current_sha256
+            .map(|ch| !ch.is_empty() && ch == hash)
+            .unwrap_or(false);
+        out.push(json!({
+            "id": id,
+            "name": item.get("name").and_then(|v| v.as_str()).unwrap_or("Скин"),
+            "variant": normalize_skin_variant(item.get("variant").and_then(|v| v.as_str()).unwrap_or("classic")),
+            "uri": uri,
+            "is_current": is_current,
+            "created_at": item.get("created_at").and_then(|v| v.as_i64()).unwrap_or(0)
+        }));
+    }
+    out
+}
+
+async fn fetch_cape_data_uri(state: &AppState, url: &str) -> String {
+    let clean = url.trim();
+    if clean.is_empty() {
+        return String::new();
+    }
+    if let Some(cached) = cape_tex_cache().read().unwrap().get(clean).cloned() {
+        return cached;
+    }
+    let Ok(resp) = state
+        .http
+        .get(clean)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+    else {
+        return String::new();
+    };
+    if !resp.status().is_success() {
+        return String::new();
+    }
+    let Ok(bytes) = resp.bytes().await else {
+        return String::new();
+    };
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return String::new();
+    }
+    let uri = image_bytes_to_data_uri(&bytes, 256 * 1024);
+    if !uri.is_empty() {
+        cape_tex_cache()
+            .write()
+            .unwrap()
+            .insert(clean.to_string(), uri.clone());
+    }
+    uri
+}
+
+pub async fn get_mc_cosmetics(state: &AppState) -> Value {
+    let active_opt = state.get_active_account();
+    let is_msa = active_opt
+        .as_ref()
+        .map(|a| a.get("type").and_then(|v| v.as_str()) == Some("msa"))
+        .unwrap_or(false);
+
+    if !is_msa {
+        return json!({
+            "ok": true,
+            "is_msa": false,
+            "saved_skins": list_saved_skins_with_uris(state, None),
+            "capes": [],
+            "active_cape_id": "",
+            "active_cape_uri": ""
+        });
+    }
+
+    let (acc, mc_token) = match ensure_active_msa_token(state).await {
+        Ok(pair) => pair,
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "is_msa": true,
+                "error": e,
+                "saved_skins": list_saved_skins_with_uris(state, None),
+                "capes": []
+            });
+        }
+    };
+    let aid = acc.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let uname = acc
+        .get("username")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let resp = match state
+        .http
+        .get(MC_PROFILE_URL)
+        .header("Authorization", format!("Bearer {}", mc_token))
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "is_msa": true,
+                "error": format!("Не удалось загрузить профиль Minecraft: {}", e),
+                "saved_skins": list_saved_skins_with_uris(state, None),
+                "capes": []
+            });
+        }
+    };
+    let status = resp.status();
+    let text = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return json!({
+            "ok": false,
+            "is_msa": true,
+            "error": extract_mojang_err(status, &text),
+            "saved_skins": list_saved_skins_with_uris(state, None),
+            "capes": []
+        });
+    }
+    let prof: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({}));
+    let (skin_url, skin_variant) = extract_active_skin_from_profile(&prof);
+
+    let mut skin_uri = String::new();
+    let mut current_hash = String::new();
+    if !skin_url.is_empty() {
+        if let Ok(rs) = state
+            .http
+            .get(&skin_url)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+        {
+            if rs.status().is_success() {
+                if let Ok(bytes) = rs.bytes().await {
+                    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+                        current_hash = sha256_hex(&bytes);
+                        skin_uri = image_bytes_to_data_uri(&bytes, 256 * 1024);
+                        let wardrobe_empty = state
+                            .config
+                            .read()
+                            .unwrap()
+                            .get("saved_skins")
+                            .and_then(|v| v.as_array())
+                            .map(|a| a.is_empty())
+                            .unwrap_or(true);
+                        if wardrobe_empty {
+                            save_skin_to_wardrobe(state, "Текущий скин", &skin_variant, &bytes);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    update_msa_skin_state(state, &aid, &uname, &skin_url, &skin_variant, &skin_uri);
+
+    let raw_capes: Vec<(String, String, bool, String)> = prof
+        .get("capes")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|c| {
+                    let id = c.get("id").and_then(|v| v.as_str()).unwrap_or("").trim();
+                    if id.is_empty() {
+                        return None;
+                    }
+                    let alias = c
+                        .get("alias")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("Плащ")
+                        .trim()
+                        .to_string();
+                    let active = c.get("state").and_then(|v| v.as_str()) == Some("ACTIVE");
+                    let url = c
+                        .get("url")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
+                    Some((id.to_string(), alias, active, url))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let capes_out: Vec<Value> = stream::iter(raw_capes.into_iter().map(|(id, alias, active, url)| async move {
+        let uri = fetch_cape_data_uri(state, &url).await;
+        json!({
+            "id": id,
+            "alias": alias,
+            "active": active,
+            "url": url,
+            "uri": uri
+        })
+    }))
+    .buffer_unordered(6)
+    .collect()
+    .await;
+
+    let mut active_cape_id = String::new();
+    let mut active_cape_uri = String::new();
+    for c in &capes_out {
+        if c.get("active").and_then(|v| v.as_bool()).unwrap_or(false) {
+            active_cape_id = c.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            active_cape_uri = c.get("uri").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            break;
+        }
+    }
+
+    let hash_opt = if current_hash.is_empty() {
+        None
+    } else {
+        Some(current_hash.as_str())
+    };
+    json!({
+        "ok": true,
+        "is_msa": true,
+        "username": uname,
+        "skin_uri": skin_uri,
+        "skin_variant": skin_variant,
+        "active_cape_id": active_cape_id,
+        "active_cape_uri": active_cape_uri,
+        "capes": capes_out,
+        "saved_skins": list_saved_skins_with_uris(state, hash_opt)
+    })
+}
+
+pub async fn upload_mc_skin_file(state: &AppState, variant: &str) -> Value {
+    let Some(path) = dialogs::pick_open_file("Выбери PNG-скин (64×64)", "Скин Minecraft", &["png"]).await
+    else {
+        return json!({ "ok": false, "cancelled": true });
+    };
+    let Ok(bytes) = fs::read(&path) else {
+        return json!({ "ok": false, "error": "Не удалось прочитать файл скина." });
+    };
+    if let Err(e) = validate_skin_png(&bytes) {
+        return json!({ "ok": false, "error": e });
+    }
+    let name = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("Новый скин")
+        .to_string();
+    let norm_var = normalize_skin_variant(variant);
+    let skin_uri = image_bytes_to_data_uri(&bytes, 128 * 1024);
+    let hash = sha256_hex(&bytes);
+    let skin_id = save_skin_to_wardrobe(state, &name, norm_var, &bytes);
+
+    let is_msa = state
+        .get_active_account()
+        .map(|a| a.get("type").and_then(|v| v.as_str()) == Some("msa"))
+        .unwrap_or(false);
+
+    if !is_msa {
+        return json!({
+            "ok": true,
+            "uploaded_to_mojang": false,
+            "skin_id": skin_id,
+            "skin_uri": skin_uri,
+            "skin_variant": norm_var,
+            "saved_skins": list_saved_skins_with_uris(state, Some(&hash))
+        });
+    }
+
+    let (acc, mc_token) = match ensure_active_msa_token(state).await {
+        Ok(pair) => pair,
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "error": e,
+                "saved_skins": list_saved_skins_with_uris(state, None)
+            });
+        }
+    };
+    let aid = acc.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let uname = acc
+        .get("username")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let prof = match upload_skin_bytes_to_mojang(state, &mc_token, &bytes, norm_var).await {
+        Ok(v) => v,
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "error": e,
+                "saved_skins": list_saved_skins_with_uris(state, None)
+            });
+        }
+    };
+    let (new_url, new_var) = extract_active_skin_from_profile(&prof);
+    let final_var = if new_url.is_empty() {
+        norm_var.to_string()
+    } else {
+        new_var
+    };
+    update_msa_skin_state(state, &aid, &uname, &new_url, &final_var, &skin_uri);
+    update_wardrobe_variant_by_hash(state, &hash, &final_var);
+
+    json!({
+        "ok": true,
+        "uploaded_to_mojang": true,
+        "skin_id": skin_id,
+        "skin_uri": skin_uri,
+        "skin_variant": final_var,
+        "saved_skins": list_saved_skins_with_uris(state, Some(&hash))
+    })
+}
+
+pub async fn apply_saved_skin(
+    state: &AppState,
+    skin_id: &str,
+    variant_override: Option<&str>,
+) -> Value {
+    if !is_valid_skin_id(skin_id) {
+        return json!({ "ok": false, "error": "Некорректный ID скина." });
+    }
+    let fp = wardrobe_dir(state).join(format!("{}.png", skin_id));
+    let Ok(bytes) = fs::read(&fp) else {
+        return json!({ "ok": false, "error": "Файл скина не найден." });
+    };
+    if let Err(e) = validate_skin_png(&bytes) {
+        return json!({ "ok": false, "error": e });
+    }
+
+    let saved_var = {
+        let cfg = state.config.read().unwrap();
+        cfg.get("saved_skins")
+            .and_then(|v| v.as_array())
+            .and_then(|arr| {
+                arr.iter()
+                    .find(|e| e.get("id").and_then(|v| v.as_str()) == Some(skin_id))
+            })
+            .and_then(|e| e.get("variant").and_then(|v| v.as_str()))
+            .unwrap_or("classic")
+            .to_string()
+    };
+    let use_var = match variant_override.filter(|s| !s.trim().is_empty()) {
+        Some(v) => normalize_skin_variant(v),
+        None => normalize_skin_variant(&saved_var),
+    };
+    let skin_uri = image_bytes_to_data_uri(&bytes, 128 * 1024);
+    let hash = sha256_hex(&bytes);
+
+    let is_msa = state
+        .get_active_account()
+        .map(|a| a.get("type").and_then(|v| v.as_str()) == Some("msa"))
+        .unwrap_or(false);
+
+    if !is_msa {
+        return json!({
+            "ok": true,
+            "uploaded_to_mojang": false,
+            "skin_uri": skin_uri,
+            "skin_variant": use_var,
+            "saved_skins": list_saved_skins_with_uris(state, Some(&hash))
+        });
+    }
+
+    let (acc, mc_token) = match ensure_active_msa_token(state).await {
+        Ok(pair) => pair,
+        Err(e) => return json!({ "ok": false, "error": e }),
+    };
+    let aid = acc.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let uname = acc
+        .get("username")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let prof = match upload_skin_bytes_to_mojang(state, &mc_token, &bytes, use_var).await {
+        Ok(v) => v,
+        Err(e) => return json!({ "ok": false, "error": e }),
+    };
+    let (new_url, new_var) = extract_active_skin_from_profile(&prof);
+    let final_var = if new_url.is_empty() {
+        use_var.to_string()
+    } else {
+        new_var
+    };
+    update_msa_skin_state(state, &aid, &uname, &new_url, &final_var, &skin_uri);
+    update_wardrobe_variant_by_hash(state, &hash, &final_var);
+
+    json!({
+        "ok": true,
+        "uploaded_to_mojang": true,
+        "skin_uri": skin_uri,
+        "skin_variant": final_var,
+        "saved_skins": list_saved_skins_with_uris(state, Some(&hash))
+    })
+}
+
+pub async fn set_mc_skin_variant(state: &AppState, variant: &str) -> Value {
+    let norm_var = normalize_skin_variant(variant);
+    let (acc, mc_token) = match ensure_active_msa_token(state).await {
+        Ok(pair) => pair,
+        Err(e) => return json!({ "ok": false, "error": e }),
+    };
+    let aid = acc.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let uname = acc
+        .get("username")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let mut skin_url = acc
+        .get("skin_url")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+
+    if skin_url.is_empty() {
+        if let Ok(r) = state
+            .http
+            .get(MC_PROFILE_URL)
+            .header("Authorization", format!("Bearer {}", mc_token))
+            .timeout(Duration::from_secs(12))
+            .send()
+            .await
+        {
+            if r.status().is_success() {
+                if let Ok(p) = r.json::<Value>().await {
+                    skin_url = extract_active_skin_from_profile(&p).0;
+                }
+            }
+        }
+    }
+    if skin_url.is_empty() {
+        return json!({ "ok": false, "error": "Не найден текущий скин аккаунта." });
+    }
+
+    let bytes = match state
+        .http
+        .get(&skin_url)
+        .timeout(Duration::from_secs(12))
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => match r.bytes().await {
+            Ok(b) => b.to_vec(),
+            Err(e) => return json!({ "ok": false, "error": format!("Ошибка чтения скина: {}", e) }),
+        },
+        _ => return json!({ "ok": false, "error": "Не удалось скачать текущий скин для смены модели." }),
+    };
+
+    if let Err(e) = validate_skin_png(&bytes) {
+        return json!({ "ok": false, "error": e });
+    }
+
+    let prof = match upload_skin_bytes_to_mojang(state, &mc_token, &bytes, norm_var).await {
+        Ok(v) => v,
+        Err(e) => return json!({ "ok": false, "error": e }),
+    };
+    let (new_url, _) = extract_active_skin_from_profile(&prof);
+    let skin_uri = image_bytes_to_data_uri(&bytes, 128 * 1024);
+    let hash = sha256_hex(&bytes);
+    update_msa_skin_state(state, &aid, &uname, &new_url, norm_var, &skin_uri);
+    update_wardrobe_variant_by_hash(state, &hash, norm_var);
+
+    json!({
+        "ok": true,
+        "skin_uri": skin_uri,
+        "skin_variant": norm_var,
+        "saved_skins": list_saved_skins_with_uris(state, Some(&hash))
+    })
+}
+
+pub fn delete_saved_skin(state: &AppState, skin_id: &str) -> Value {
+    if !is_valid_skin_id(skin_id) {
+        return json!({ "ok": false, "error": "Некорректный ID скина." });
+    }
+    let dir = wardrobe_dir(state);
+    {
+        let mut cfg = state.config.write().unwrap();
+        let list: Vec<Value> = cfg
+            .get("saved_skins")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|e| e.get("id").and_then(|v| v.as_str()) != Some(skin_id))
+            .collect();
+        cfg["saved_skins"] = Value::Array(list);
+    }
+    let _ = fs::remove_file(dir.join(format!("{}.png", skin_id)));
+    state.save_config();
+    json!({
+        "ok": true,
+        "saved_skins": list_saved_skins_with_uris(state, None)
+    })
+}
+
+pub async fn set_mc_cape(state: &AppState, cape_id: &str) -> Value {
+    let (_, mc_token) = match ensure_active_msa_token(state).await {
+        Ok(pair) => pair,
+        Err(e) => return json!({ "ok": false, "error": e }),
+    };
+    let cid = cape_id.trim();
+
+    let resp = if cid.is_empty() {
+        state
+            .http
+            .delete(MC_CAPE_ACTIVE_URL)
+            .header("Authorization", format!("Bearer {}", mc_token))
+            .timeout(Duration::from_secs(15))
+            .send()
+            .await
+    } else {
+        state
+            .http
+            .put(MC_CAPE_ACTIVE_URL)
+            .header("Authorization", format!("Bearer {}", mc_token))
+            .json(&json!({ "capeId": cid }))
+            .timeout(Duration::from_secs(15))
+            .send()
+            .await
+    };
+
+    let resp = match resp {
+        Ok(r) => r,
+        Err(e) => return json!({ "ok": false, "error": format!("Ошибка смены плаща: {}", e) }),
+    };
+    let status = resp.status();
+    if !status.is_success() {
+        let text = resp.text().await.unwrap_or_default();
+        return json!({ "ok": false, "error": extract_mojang_err(status, &text) });
+    }
+    json!({ "ok": true, "active_cape_id": cid })
 }

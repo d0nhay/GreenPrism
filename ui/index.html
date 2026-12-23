@@ -34,7 +34,7 @@
     <div class="tb-brand-collapsed">
       <img src="icon.png" alt="" />
       <span class="tb-brand-name">GreenPrism</span>
-      <span class="titlebar-pill">v1.2.0</span>
+      <span class="titlebar-pill">v1.2.1</span>
     </div>
 
     <div class="tb-nav-group">
@@ -111,7 +111,7 @@
       <div>
         <div style="display:flex;align-items:center;gap:7px;">
           <div class="brand-title">GreenPrism</div>
-          <span class="titlebar-pill">v1.2.0</span>
+          <span class="titlebar-pill">v1.2.1</span>
         </div>
         <div class="brand-sub">Modrinth + CurseForge</div>
       </div>
@@ -489,11 +489,11 @@
             <button class="btn btn-primary" onclick="createInstance()">Создать сборку</button>
           </div>
         </div>
-        <aside class="create-preview-col">
+        <div class="create-preview-col">
           <div class="create-preview-label">Предпросмотр карточки</div>
           <div id="createLivePreview"></div>
           <div class="create-preview-hint">Так сборка будет выглядеть в библиотеке. Обложку можно добавить позже внутри сборки.</div>
-        </aside>
+        </div>
       </div>
     </section>
 
@@ -695,7 +695,7 @@
               <div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <span style="font-size:16px;font-weight:800;letter-spacing:-0.2px;">GreenPrism Launcher</span>
-                  <span class="titlebar-pill" id="aboutVerPill">v1.2.0</span>
+                  <span class="titlebar-pill" id="aboutVerPill">v1.2.1</span>
                 </div>
                 <div style="font-size:12px;color:var(--muted);margin-top:3px;">Rust + Tauri v2 • Modrinth &amp; CurseForge</div>
               </div>
@@ -968,15 +968,13 @@
               <span id="skinStagePlayerName">Гость</span>
             </div>
             <div class="skin3d-top-right">
-              <button id="sModelBtn" title="Переключить руки: Steve (4px) / Alex (3px)" onclick="toggleSkinModel()">Steve</button>
-              <button class="skin3d-png-btn" title="Примерить локальный .png скин" onclick="pickLocalSkin()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                  <polyline points="17 8 12 3 7 8"/>
-                  <line x1="12" y1="3" x2="12" y2="15"/>
+              <button id="sRotBtn" class="skin3d-rot-btn active" title="Автовращение включено" onclick="toggleSkinAutoRotate()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                  <polyline points="21 3 21 9 15 9"/>
                 </svg>
-                <span>PNG</span>
               </button>
+              <button id="sModelBtn" title="Переключить руки: Steve (4px) / Alex (3px)" onclick="toggleSkinModel()">Steve</button>
             </div>
           </div>
           <canvas id="skin3dCanvas"></canvas>
@@ -998,7 +996,14 @@
         </div>
 
         <div class="profile-studio-right">
-          <div class="modal-tabs profile-auth-tabs" id="profileAuthTabs">
+          <div class="modal-tabs profile-auth-tabs has-glider" id="profileAuthTabs">
+            <span class="modal-tab-glider" id="profileTabGlider" aria-hidden="true"></span>
+            <button type="button" class="modal-tab-btn" data-atab="cosmetics" onclick="setProfileAuthTab('cosmetics')">
+              <svg class="tab-off-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
+              </svg>
+              <span>Скин и плащи</span>
+            </button>
             <button type="button" class="modal-tab-btn active" data-atab="msa" onclick="setProfileAuthTab('msa')">
               <svg class="tab-ms-ico" viewBox="0 0 21 21" aria-hidden="true">
                 <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
@@ -1007,7 +1012,6 @@
                 <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
               </svg>
               <span>Microsoft</span>
-              <span class="tab-pill-badge">Лицензия</span>
             </button>
             <button type="button" class="modal-tab-btn" data-atab="offline" onclick="setProfileAuthTab('offline')">
               <svg class="tab-off-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1016,6 +1020,48 @@
               </svg>
               <span>Оффлайн</span>
             </button>
+          </div>
+
+          <div id="authPaneCosmetics" class="cosmetics-pane profile-pane-anim" style="display:none;">
+            <div id="cosOfflineNotice" class="offline-locked-box" style="display:none;">
+              <div class="offline-lock-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+              </div>
+              <span>Смена официального скина и плаща работает для активного лицензионного аккаунта Microsoft.</span>
+            </div>
+
+            <div class="cos-toolbar">
+              <div class="cos-model-seg" role="group" aria-label="Модель скина">
+                <button type="button" id="cosModelClassic" class="active" onclick="changeMcSkinVariant('classic')">Steve</button>
+                <button type="button" id="cosModelSlim" onclick="changeMcSkinVariant('slim')">Alex</button>
+              </div>
+              <button type="button" class="btn btn-primary cos-upload-btn" id="cosUploadBtn" onclick="uploadMcSkinFromPicker()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Загрузить скин</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-icon cos-refresh-btn" id="cosRefreshBtn" title="Обновить скины и плащи из Mojang" onclick="loadMcCosmetics(true)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              </button>
+            </div>
+
+            <div class="cos-section">
+              <div class="cos-section-head">
+                <span>Мои скины</span>
+                <span class="profiles-count-badge" id="wardrobeCountBadge">0</span>
+              </div>
+              <div id="skinWardrobeGrid" class="wardrobe-grid"></div>
+            </div>
+
+            <div class="cos-section" id="capesSection">
+              <div class="cos-section-head">
+                <span>Плащи</span>
+                <span class="profiles-count-badge" id="capesCountBadge">0</span>
+              </div>
+              <div id="capesGrid" class="capes-grid"></div>
+            </div>
           </div>
 
           <div id="authPaneMsa" class="msa-auth-card profile-pane-anim">
@@ -1080,9 +1126,9 @@
             </div>
           </div>
 
-          <div class="profiles-section">
+          <div class="profiles-section" id="profilesSection">
             <div class="profiles-section-head">
-              <span>Аккаунты</span>
+              <span id="profilesSectionTitle">Аккаунты</span>
               <span class="profiles-count-badge" id="profilesCountBadge">0</span>
             </div>
             <div id="profilesList" class="profiles-list"></div>

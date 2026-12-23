@@ -140,7 +140,7 @@
 
     if (res.has_update) {
       const latest = res.latest_version || '';
-      const cur = res.current_version || '1.2.0';
+      const cur = res.current_version || '1.2.1';
       if (pill) {
         pill.style.display = 'inline-flex';
         pill.title = `Доступно обновление v${latest} — нажмите, чтобы посмотреть`;
@@ -179,7 +179,7 @@
       checkBtn.title = 'Проверить обновления';
       checkBtn.setAttribute('aria-label', 'Проверить обновления');
     }
-    const cur = res.current_version || '1.2.0';
+    const cur = res.current_version || '1.2.1';
     if (title) title.textContent = `Установлена актуальная версия (v${cur})`;
     if (sub) sub.textContent = 'Новых релизов на GitHub пока нет';
   }

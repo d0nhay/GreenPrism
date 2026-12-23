@@ -10,8 +10,8 @@ use std::time::{Duration, UNIX_EPOCH};
 use crate::dialogs;
 use crate::state::{cf_class_id, cf_loader_id, cf_sort_field, content_folder, AppState};
 use crate::utils::{
-    download_file, extract_jar_metadata, extract_pack_metadata, file_sha1, is_safe_single_name,
-    replace_file, safe_join, val_to_str,
+    download_file, extract_jar_homepage, extract_jar_metadata, extract_pack_metadata, file_sha1,
+    is_safe_single_name, replace_file, safe_join, val_to_str,
 };
 
 fn format_iso_date(raw: &str) -> String {
@@ -23,13 +23,19 @@ fn format_iso_date(raw: &str) -> String {
     }
 }
 
+fn strip_mc_fmt(s: &str) -> String {
+    static RE_MC_FMT: OnceLock<Regex> = OnceLock::new();
+    let re = RE_MC_FMT.get_or_init(|| Regex::new(r"§.").unwrap());
+    re.replace_all(s, "").trim().to_string()
+}
+
 pub fn get_instance_content(state: &AppState, inst_id: &str, content_type: &str) -> Value {
     let folder = content_folder(content_type);
     let target_dir = state.instances_dir.join(inst_id).join(folder);
     let _ = fs::create_dir_all(&target_dir);
     state.ensure_meta_cache_loaded();
 
-    let mut entries: Vec<(String, PathBuf, bool, u64, String)> = Vec::new();
+    let mut entries: Vec<(String, PathBuf, bool, u64, String, String)> = Vec::new();
     if let Ok(rd) = fs::read_dir(&target_dir) {
         for de in rd.flatten() {
             let p = de.path();
@@ -42,7 +48,8 @@ pub fn get_instance_content(state: &AppState, inst_id: &str, content_type: &str)
             } else if !(is_dir || fname.ends_with(".zip") || fname.ends_with(".zip.disabled")) {
                 continue;
             }
-            let (size_kb, cache_key) = match de.metadata() {
+            let clean_no_dis = fname.strip_suffix(".disabled").unwrap_or(&fname);
+            let (size_kb, cache_key, mr_key) = match de.metadata() {
                 Ok(st) => {
                     let mt = st
                         .modified()
@@ -55,20 +62,30 @@ pub fn get_instance_content(state: &AppState, inst_id: &str, content_type: &str)
                     } else {
                         (st.len() as f64 / 1024.0).round() as u64
                     };
-                    (kb, format!("{}|{}|{}|{}", content_type, fname, mt, st.len()))
+                    (
+                        kb,
+                        format!("{}|{}|{}|{}", content_type, fname, mt, st.len()),
+                        format!("mr|{}|{}|{}|{}", content_type, clean_no_dis, mt, st.len()),
+                    )
                 }
-                Err(_) => (0, String::new()),
+                Err(_) => (0, String::new(), String::new()),
             };
-            entries.push((fname, p, is_dir, size_kb, cache_key));
+            entries.push((fname, p, is_dir, size_kb, cache_key, mr_key));
         }
     }
     entries.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
 
     let mut meta_results: HashMap<String, Value> = HashMap::new();
+    let mut mr_results: HashMap<String, Value> = HashMap::new();
     let mut missing: Vec<(PathBuf, String)> = Vec::new();
     {
         let cache = state.meta_cache.read().unwrap();
-        for (_, full, _, _, ckey) in &entries {
+        for (_, full, _, _, ckey, mr_key) in &entries {
+            if !mr_key.is_empty() {
+                if let Some(mhit) = cache.get(mr_key) {
+                    mr_results.insert(mr_key.clone(), mhit.clone());
+                }
+            }
             if !ckey.is_empty() {
                 if let Some(hit) = cache.get(ckey) {
                     meta_results.insert(full.to_string_lossy().to_string(), hit.clone());
@@ -104,12 +121,20 @@ pub fn get_instance_content(state: &AppState, inst_id: &str, content_type: &str)
     }
 
     let mut items = Vec::new();
-    for (fname, full, is_dir, size_kb, _) in entries {
+    for (fname, full, is_dir, size_kb, _, mr_key) in entries {
         let enabled = !fname.ends_with(".disabled");
         let meta = meta_results
             .get(&full.to_string_lossy().to_string())
             .cloned()
             .unwrap_or_else(|| json!({}));
+        let mr_opt = mr_results.get(&mr_key);
+        let mr_found = mr_opt
+            .and_then(|v| v.get("found").and_then(|b| b.as_bool()))
+            .unwrap_or(false);
+        let enriched = is_dir || mr_opt.is_some();
+
+        let clean_no_dis = fname.strip_suffix(".disabled").unwrap_or(&fname);
+        let clean_filename = strip_mc_fmt(clean_no_dis);
         let mut clean_file = fname.clone();
         for suf in [".jar.disabled", ".jar", ".zip.disabled", ".zip", ".disabled"] {
             if let Some(stripped) = clean_file.strip_suffix(suf) {
@@ -117,34 +142,350 @@ pub fn get_instance_content(state: &AppState, inst_id: &str, content_type: &str)
                 break;
             }
         }
-        let m_name = meta.get("name").and_then(|v| v.as_str()).unwrap_or("");
-        let display_name = if m_name.is_empty() {
-            clean_file.clone()
-        } else {
-            m_name.to_string()
-        };
-        let subtitle = meta
-            .get("version")
-            .and_then(|v| v.as_str())
-            .filter(|s| !s.is_empty())
-            .or_else(|| {
-                meta.get("description")
-                    .and_then(|v| v.as_str())
-                    .filter(|s| !s.is_empty())
-            })
-            .unwrap_or("");
+        let clean_file = strip_mc_fmt(&clean_file);
+        let local_name = strip_mc_fmt(meta.get("name").and_then(|v| v.as_str()).unwrap_or(""));
+        let local_ver = strip_mc_fmt(meta.get("version").and_then(|v| v.as_str()).unwrap_or(""));
+        let local_icon = meta.get("icon").and_then(|v| v.as_str()).unwrap_or("");
+        let subtitle = strip_mc_fmt(
+            meta.get("version")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .or_else(|| {
+                    meta.get("description")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                })
+                .unwrap_or(""),
+        );
+
+        let (display_name, version, author, author_avatar, icon, project_id, slug, source) =
+            if mr_found {
+                let mr = mr_opt.unwrap();
+                let mr_title = strip_mc_fmt(mr.get("title").and_then(|v| v.as_str()).unwrap_or(""));
+                let mr_ver = strip_mc_fmt(mr.get("version").and_then(|v| v.as_str()).unwrap_or(""));
+                let mr_author = mr.get("author").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let mr_avatar = mr.get("author_avatar").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let mr_icon = mr.get("icon_url").and_then(|v| v.as_str()).unwrap_or("");
+                let mr_pid = mr.get("project_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let mr_slug = mr.get("slug").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let chosen_name = if !mr_title.is_empty() {
+                    mr_title
+                } else if !local_name.is_empty() {
+                    local_name
+                } else {
+                    clean_file.clone()
+                };
+                let chosen_ver = if !mr_ver.is_empty() { mr_ver } else { local_ver };
+                let chosen_icon = if !local_icon.is_empty() {
+                    local_icon.to_string()
+                } else {
+                    mr_icon.to_string()
+                };
+                (
+                    chosen_name,
+                    chosen_ver,
+                    mr_author,
+                    mr_avatar,
+                    chosen_icon,
+                    mr_pid,
+                    mr_slug,
+                    "Modrinth".to_string(),
+                )
+            } else {
+                let chosen_name = if !local_name.is_empty() {
+                    local_name
+                } else {
+                    clean_file.clone()
+                };
+                (
+                    chosen_name,
+                    local_ver,
+                    String::new(),
+                    String::new(),
+                    local_icon.to_string(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                )
+            };
+
         items.push(json!({
             "filename": fname,
+            "clean_filename": clean_filename,
             "display_name": display_name,
             "raw_name": clean_file,
             "subtitle": subtitle,
-            "icon": meta.get("icon").and_then(|v| v.as_str()).unwrap_or(""),
+            "version": version,
+            "author": author,
+            "author_avatar": author_avatar,
+            "icon": icon,
+            "project_id": project_id,
+            "slug": slug,
+            "source": source,
+            "enriched": enriched,
             "enabled": enabled,
             "size_kb": size_kb,
             "is_dir": is_dir
         }));
     }
     Value::Array(items)
+}
+
+pub async fn enrich_instance_content(state: &AppState, inst_id: &str, content_type: &str) -> Value {
+    let folder = content_folder(content_type);
+    let Ok(inst_dir) = safe_join(&state.instances_dir, inst_id, false) else {
+        return json!({ "ok": false, "items": [] });
+    };
+    let Ok(target_dir) = safe_join(&inst_dir, folder, false) else {
+        return json!({ "ok": false, "items": [] });
+    };
+    state.ensure_meta_cache_loaded();
+
+    let mut missing: Vec<(String, PathBuf, String)> = Vec::new();
+    if let Ok(rd) = fs::read_dir(&target_dir) {
+        let cache = state.meta_cache.read().unwrap();
+        for de in rd.flatten() {
+            let p = de.path();
+            if p.is_dir() {
+                continue;
+            }
+            let fname = de.file_name().to_string_lossy().to_string();
+            if content_type == "mod" {
+                if !(fname.ends_with(".jar") || fname.ends_with(".jar.disabled")) {
+                    continue;
+                }
+            } else if !(fname.ends_with(".zip") || fname.ends_with(".zip.disabled")) {
+                continue;
+            }
+            let clean_no_dis = fname.strip_suffix(".disabled").unwrap_or(&fname);
+            let mr_key = match de.metadata() {
+                Ok(st) => {
+                    let mt = st
+                        .modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_nanos())
+                        .unwrap_or(0);
+                    format!("mr|{}|{}|{}|{}", content_type, clean_no_dis, mt, st.len())
+                }
+                Err(_) => continue,
+            };
+            if !cache.contains_key(&mr_key) {
+                missing.push((fname, p, mr_key));
+            }
+        }
+    }
+
+    if missing.is_empty() {
+        return json!({
+            "ok": true,
+            "changed": false,
+            "items": get_instance_content(state, inst_id, content_type)
+        });
+    }
+
+    // Parallel SHA-1 hashing
+    let hashed: Vec<(String, String, String)> = missing
+        .par_iter()
+        .filter_map(|(fname, p, mr_key)| {
+            file_sha1(p).ok().map(|h| (fname.clone(), mr_key.clone(), h))
+        })
+        .collect();
+
+    if hashed.is_empty() {
+        return json!({
+            "ok": true,
+            "changed": false,
+            "items": get_instance_content(state, inst_id, content_type)
+        });
+    }
+
+    let mut hash_to_ver: HashMap<String, (String, String)> = HashMap::new(); // sha1 -> (pid, version_number)
+    let mut query_succeeded = false;
+
+    for chunk in hashed.chunks(100) {
+        let hashes: Vec<&str> = chunk.iter().map(|(_, _, h)| h.as_str()).collect();
+        let body = json!({ "hashes": hashes, "algorithm": "sha1" });
+        let Ok(resp) = state
+            .http
+            .post("https://api.modrinth.com/v2/version_files")
+            .timeout(Duration::from_secs(10))
+            .json(&body)
+            .send()
+            .await
+        else {
+            continue;
+        };
+        if !resp.status().is_success() {
+            continue;
+        }
+        let Ok(map) = resp.json::<Value>().await else {
+            continue;
+        };
+        query_succeeded = true;
+        if let Some(obj) = map.as_object() {
+            for (h, v) in obj {
+                let pid = v
+                    .get("project_id")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .trim();
+                let vnum = v
+                    .get("version_number")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .trim();
+                if !pid.is_empty() {
+                    hash_to_ver.insert(h.to_lowercase(), (pid.to_string(), vnum.to_string()));
+                }
+            }
+        }
+    }
+
+    // Don't poison cache with found:false if the network request itself failed
+    if !query_succeeded {
+        return json!({
+            "ok": false,
+            "changed": false,
+            "items": get_instance_content(state, inst_id, content_type)
+        });
+    }
+
+    let unique_pids: Vec<String> = {
+        let mut s = HashSet::new();
+        for (pid, _) in hash_to_ver.values() {
+            s.insert(pid.clone());
+        }
+        s.into_iter().collect()
+    };
+
+    // Batch fetch project details
+    let mut proj_map: HashMap<String, (String, String, String, String)> = HashMap::new(); // pid -> (title, slug, icon_url, team_id)
+    for chunk in unique_pids.chunks(100) {
+        let ids_json = serde_json::to_string(chunk).unwrap_or_else(|_| "[]".to_string());
+        let url = format!(
+            "https://api.modrinth.com/v2/projects?ids={}",
+            urlencoding::encode(&ids_json)
+        );
+        if let Ok(resp) = state.http.get(&url).timeout(Duration::from_secs(10)).send().await {
+            if resp.status().is_success() {
+                if let Ok(Value::Array(arr)) = resp.json::<Value>().await {
+                    for p in arr {
+                        let pid = p.get("id").and_then(|v| v.as_str()).unwrap_or("").trim();
+                        if pid.is_empty() {
+                            continue;
+                        }
+                        let title = p.get("title").and_then(|v| v.as_str()).unwrap_or("").trim();
+                        let slug = p.get("slug").and_then(|v| v.as_str()).unwrap_or(pid).trim();
+                        let icon = p.get("icon_url").and_then(|v| v.as_str()).unwrap_or("").trim();
+                        let team = p.get("team").and_then(|v| v.as_str()).unwrap_or("").trim();
+                        proj_map.insert(
+                            pid.to_string(),
+                            (
+                                title.to_string(),
+                                slug.to_string(),
+                                icon.to_string(),
+                                team.to_string(),
+                            ),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    // Batch fetch teams to resolve author username + avatar
+    let unique_teams: Vec<String> = {
+        let mut s = HashSet::new();
+        for (_, _, _, team) in proj_map.values() {
+            if !team.is_empty() {
+                s.insert(team.clone());
+            }
+        }
+        s.into_iter().collect()
+    };
+    let mut team_map: HashMap<String, (String, String)> = HashMap::new(); // team_id -> (username, avatar_url)
+    for chunk in unique_teams.chunks(100) {
+        let ids_json = serde_json::to_string(chunk).unwrap_or_else(|_| "[]".to_string());
+        let url = format!(
+            "https://api.modrinth.com/v2/teams?ids={}",
+            urlencoding::encode(&ids_json)
+        );
+        if let Ok(resp) = state.http.get(&url).timeout(Duration::from_secs(10)).send().await {
+            if resp.status().is_success() {
+                if let Ok(Value::Array(teams)) = resp.json::<Value>().await {
+                    for members_val in teams {
+                        if let Some(members) = members_val.as_array() {
+                            let owner = members
+                                .iter()
+                                .find(|m| {
+                                    m.get("role")
+                                        .and_then(|r| r.as_str())
+                                        .map(|r| r.eq_ignore_ascii_case("Owner"))
+                                        .unwrap_or(false)
+                                })
+                                .or_else(|| members.first());
+                            if let Some(m) = owner {
+                                let tid = m.get("team_id").and_then(|v| v.as_str()).unwrap_or("").trim();
+                                let uname = m.pointer("/user/username").and_then(|v| v.as_str()).unwrap_or("").trim();
+                                let avatar = m.pointer("/user/avatar_url").and_then(|v| v.as_str()).unwrap_or("").trim();
+                                if !tid.is_empty() && !uname.is_empty() {
+                                    team_map.insert(tid.to_string(), (uname.to_string(), avatar.to_string()));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut installed_updates: Vec<(String, String)> = Vec::new();
+    {
+        let mut cache = state.meta_cache.write().unwrap();
+        for (fname, mr_key, h) in &hashed {
+            if let Some((pid, vnum)) = hash_to_ver.get(&h.to_lowercase()) {
+                let (title, slug, icon_url, team_id) = proj_map
+                    .get(pid)
+                    .cloned()
+                    .unwrap_or_else(|| (String::new(), pid.clone(), String::new(), String::new()));
+                let (author, author_avatar) = team_map
+                    .get(&team_id)
+                    .cloned()
+                    .unwrap_or_default();
+                cache.insert(
+                    mr_key.clone(),
+                    json!({
+                        "found": true,
+                        "project_id": pid,
+                        "slug": slug,
+                        "title": title,
+                        "version": vnum,
+                        "author": author,
+                        "author_avatar": author_avatar,
+                        "icon_url": icon_url
+                    }),
+                );
+                installed_updates.push((format!("Modrinth:{}", pid), fname.clone()));
+            } else {
+                cache.insert(mr_key.clone(), json!({ "found": false }));
+            }
+        }
+    }
+    state.flush_meta_cache();
+
+    if !installed_updates.is_empty() {
+        for (key, fname) in installed_updates {
+            record_installed_project(state, inst_id, &key, &fname);
+        }
+        state.save_config();
+    }
+
+    json!({
+        "ok": true,
+        "changed": true,
+        "items": get_instance_content(state, inst_id, content_type)
+    })
 }
 
 pub fn toggle_content_item(
@@ -1881,4 +2222,374 @@ pub async fn apply_mod_updates(state: &AppState, inst_id: &str, updates_list: &[
     state.save_config();
     state.set_status(&format!("Обновлено модов: {}", updated), Some(1.0), Some(false));
     json!({ "ok": true, "updated": updated, "errors": errors })
+}
+
+pub async fn open_installed_content_link(
+    state: &AppState,
+    inst_id: &str,
+    content_type: &str,
+    filename: &str,
+    display_name: &str,
+) -> Value {
+    let fn_s = filename.trim();
+    if !is_safe_single_name(fn_s) {
+        return json!({ "ok": false, "error": "Некорректное имя файла" });
+    }
+    let clean_target = fn_s.strip_suffix(".disabled").unwrap_or(fn_s);
+    let (route_seg, search_seg) = match content_type {
+        "resourcepack" => ("resourcepack", "resourcepacks"),
+        "shader" => ("shader", "shaders"),
+        "datapack" => ("datapack", "datapacks"),
+        _ => ("mod", "mods"),
+    };
+
+    let full_path = safe_join(&state.instances_dir, inst_id, false)
+        .and_then(|d| safe_join(&d, content_folder(content_type), false))
+        .and_then(|d| safe_join(&d, fn_s, false))
+        .ok();
+
+    let open_if_valid = |url: String| -> Value {
+        let trimmed = url.trim();
+        if !(trimmed.starts_with("http://") || trimmed.starts_with("https://")) {
+            return json!({ "ok": false, "error": "Некорректная ссылка" });
+        }
+        let _ = open::that(trimmed);
+        json!({ "ok": true, "url": trimmed })
+    };
+
+    // Tier 1: Check recorded installed_projects map (instant)
+    let mapped_key: Option<String> = {
+        let cfg = state.config.read().unwrap();
+        cfg.get("instances")
+            .and_then(|v| v.as_array())
+            .and_then(|arr| arr.iter().find(|i| i.get("id").and_then(|v| v.as_str()) == Some(inst_id)))
+            .and_then(|inst| inst.get("installed_projects").and_then(|v| v.as_object()))
+            .and_then(|map| {
+                map.iter()
+                    .find(|(_, v)| {
+                        v.as_str()
+                            .map(|f| f.strip_suffix(".disabled").unwrap_or(f) == clean_target)
+                            .unwrap_or(false)
+                    })
+                    .map(|(k, _)| k.clone())
+            })
+    };
+
+    if let Some(key) = mapped_key {
+        if let Some(pid) = key.strip_prefix("Modrinth:") {
+            let pid = pid.trim();
+            if !pid.is_empty() {
+                return open_if_valid(format!(
+                    "https://modrinth.com/{}/{}",
+                    route_seg,
+                    urlencoding::encode(pid)
+                ));
+            }
+        } else if let Some(cf_id) = key.strip_prefix("CurseForge:") {
+            let cf_id = cf_id.trim();
+            let cf_key = state.get_cf_api_key();
+            if !cf_id.is_empty() && !cf_key.is_empty() {
+                let url = format!("https://api.curseforge.com/v1/mods/{}", urlencoding::encode(cf_id));
+                if let Ok(resp) = state
+                    .http
+                    .get(&url)
+                    .header("x-api-key", &cf_key)
+                    .timeout(Duration::from_secs(5))
+                    .send()
+                    .await
+                {
+                    if resp.status().is_success() {
+                        if let Ok(v) = resp.json::<Value>().await {
+                            if let Some(web) = v
+                                .pointer("/data/links/websiteUrl")
+                                .and_then(|x| x.as_str())
+                                .filter(|s| s.starts_with("http://") || s.starts_with("https://"))
+                            {
+                                return open_if_valid(web.to_string());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Tier 2: Modrinth SHA-1 lookup (and cache into installed_projects for next click)
+    if let Some(ref fp) = full_path {
+        if fp.is_file() {
+            if let Ok(sha1) = file_sha1(fp) {
+                let api_url = format!(
+                    "https://api.modrinth.com/v2/version_file/{}?algorithm=sha1",
+                    sha1
+                );
+                if let Ok(resp) = state
+                    .http
+                    .get(&api_url)
+                    .timeout(Duration::from_secs(5))
+                    .send()
+                    .await
+                {
+                    if resp.status().is_success() {
+                        if let Ok(v) = resp.json::<Value>().await {
+                            if let Some(pid) = v
+                                .get("project_id")
+                                .and_then(|x| x.as_str())
+                                .filter(|s| !s.trim().is_empty())
+                            {
+                                record_installed_project(
+                                    state,
+                                    inst_id,
+                                    &format!("Modrinth:{}", pid),
+                                    fn_s,
+                                );
+                                state.save_config();
+                                return open_if_valid(format!(
+                                    "https://modrinth.com/{}/{}",
+                                    route_seg,
+                                    urlencoding::encode(pid)
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Tier 3: Extract homepage from JAR metadata
+    if content_type == "mod" {
+        if let Some(ref fp) = full_path {
+            if fp.is_file() {
+                if let Some(hp) = extract_jar_homepage(fp) {
+                    return open_if_valid(hp);
+                }
+            }
+        }
+    }
+
+    // Tier 4: Modrinth search fallback
+    let query_raw = display_name.trim();
+    let fallback_q = strip_mc_fmt(&if !query_raw.is_empty() {
+        query_raw.to_string()
+    } else {
+        clean_target
+            .strip_suffix(".jar")
+            .or_else(|| clean_target.strip_suffix(".zip"))
+            .unwrap_or(clean_target)
+            .to_string()
+    });
+    open_if_valid(format!(
+        "https://modrinth.com/{}?q={}",
+        search_seg,
+        urlencoding::encode(&fallback_q)
+    ))
+}
+
+pub async fn resolve_installed_project(
+    state: &AppState,
+    inst_id: &str,
+    content_type: &str,
+    filename: &str,
+    display_name: &str,
+) -> Value {
+    let fn_s = filename.trim();
+    if !is_safe_single_name(fn_s) {
+        return json!({ "ok": false, "error": "Некорректное имя файла" });
+    }
+    let clean_target = fn_s.strip_suffix(".disabled").unwrap_or(fn_s);
+    let route_seg = match content_type {
+        "resourcepack" => "resourcepack",
+        "shader" => "shader",
+        "datapack" => "datapack",
+        _ => "mod",
+    };
+
+    let full_path = safe_join(&state.instances_dir, inst_id, false)
+        .and_then(|d| safe_join(&d, content_folder(content_type), false))
+        .and_then(|d| safe_join(&d, fn_s, false))
+        .ok();
+
+    let make_item = |id: &str, source: &str, title: &str, desc: &str, icon: &str, author: &str, dl: u64, web: String| {
+        json!({
+            "id": id,
+            "source": source,
+            "content_type": route_seg,
+            "title": title,
+            "description": desc,
+            "icon_url": icon,
+            "author": author,
+            "downloads": dl,
+            "web_url": web,
+            "installed": true
+        })
+    };
+
+    // Tier 1: Recorded installed_projects map (instant)
+    let mapped_key: Option<String> = {
+        let cfg = state.config.read().unwrap();
+        cfg.get("instances")
+            .and_then(|v| v.as_array())
+            .and_then(|arr| arr.iter().find(|i| i.get("id").and_then(|v| v.as_str()) == Some(inst_id)))
+            .and_then(|inst| inst.get("installed_projects").and_then(|v| v.as_object()))
+            .and_then(|map| {
+                map.iter()
+                    .find(|(_, v)| {
+                        v.as_str()
+                            .map(|f| f.strip_suffix(".disabled").unwrap_or(f) == clean_target)
+                            .unwrap_or(false)
+                    })
+                    .map(|(k, _)| k.clone())
+            })
+    };
+
+    if let Some(key) = mapped_key {
+        if let Some(pid) = key.strip_prefix("Modrinth:") {
+            let pid = pid.trim();
+            if !pid.is_empty() {
+                return json!({
+                    "ok": true,
+                    "item": make_item(
+                        pid,
+                        "Modrinth",
+                        display_name,
+                        "",
+                        "",
+                        "",
+                        0,
+                        format!("https://modrinth.com/{}/{}", route_seg, urlencoding::encode(pid))
+                    )
+                });
+            }
+        } else if let Some(cf_id) = key.strip_prefix("CurseForge:") {
+            let cf_id = cf_id.trim();
+            if !cf_id.is_empty() {
+                return json!({
+                    "ok": true,
+                    "item": make_item(cf_id, "CurseForge", display_name, "", "", "", 0, String::new())
+                });
+            }
+        }
+    }
+
+    // Tier 2: Modrinth SHA-1 lookup (and cache into installed_projects)
+    if let Some(ref fp) = full_path {
+        if fp.is_file() {
+            if let Ok(sha1) = file_sha1(fp) {
+                let api_url = format!(
+                    "https://api.modrinth.com/v2/version_file/{}?algorithm=sha1",
+                    sha1
+                );
+                if let Ok(resp) = state
+                    .http
+                    .get(&api_url)
+                    .timeout(Duration::from_secs(5))
+                    .send()
+                    .await
+                {
+                    if resp.status().is_success() {
+                        if let Ok(v) = resp.json::<Value>().await {
+                            if let Some(pid) = v
+                                .get("project_id")
+                                .and_then(|x| x.as_str())
+                                .filter(|s| !s.trim().is_empty())
+                            {
+                                record_installed_project(
+                                    state,
+                                    inst_id,
+                                    &format!("Modrinth:{}", pid),
+                                    fn_s,
+                                );
+                                state.save_config();
+                                return json!({
+                                    "ok": true,
+                                    "item": make_item(
+                                        pid,
+                                        "Modrinth",
+                                        display_name,
+                                        "",
+                                        "",
+                                        "",
+                                        0,
+                                        format!("https://modrinth.com/{}/{}", route_seg, urlencoding::encode(pid))
+                                    )
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Tier 3: Modrinth search fallback by display_name
+    let query_raw = display_name.trim();
+    let fallback_q = strip_mc_fmt(&if !query_raw.is_empty() {
+        query_raw.to_string()
+    } else {
+        clean_target
+            .strip_suffix(".jar")
+            .or_else(|| clean_target.strip_suffix(".zip"))
+            .unwrap_or(clean_target)
+            .to_string()
+    });
+    if !fallback_q.is_empty() {
+        let facets = format!("[[\"project_type:{}\"]]", route_seg);
+        let search_url = format!(
+            "https://api.modrinth.com/v2/search?query={}&facets={}&limit=1",
+            urlencoding::encode(&fallback_q),
+            urlencoding::encode(&facets)
+        );
+        if let Ok(resp) = state
+            .http
+            .get(&search_url)
+            .timeout(Duration::from_secs(5))
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(v) = resp.json::<Value>().await {
+                    if let Some(hit) = v.get("hits").and_then(|h| h.as_array()).and_then(|a| a.first()) {
+                        let pid = hit.get("project_id").and_then(|x| x.as_str()).unwrap_or("").trim();
+                        if !pid.is_empty() {
+                            let slug = hit.get("slug").and_then(|x| x.as_str()).unwrap_or(pid);
+                            let title = hit.get("title").and_then(|x| x.as_str()).unwrap_or(display_name);
+                            let desc = hit.get("description").and_then(|x| x.as_str()).unwrap_or("");
+                            let icon = hit.get("icon_url").and_then(|x| x.as_str()).unwrap_or("");
+                            let author = hit.get("author").and_then(|x| x.as_str()).unwrap_or("");
+                            let dl = hit.get("downloads").and_then(|x| x.as_u64()).unwrap_or(0);
+                            return json!({
+                                "ok": true,
+                                "item": make_item(
+                                    pid,
+                                    "Modrinth",
+                                    title,
+                                    desc,
+                                    icon,
+                                    author,
+                                    dl,
+                                    format!("https://modrinth.com/{}/{}", route_seg, slug)
+                                )
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Tier 4: Not found in catalog
+    let fallback_url = if content_type == "mod" {
+        full_path
+            .as_ref()
+            .filter(|fp| fp.is_file())
+            .and_then(|fp| extract_jar_homepage(fp))
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
+    json!({
+        "ok": false,
+        "error": "Страница проекта не найдена на Modrinth / CurseForge",
+        "fallback_url": fallback_url
+    })
 }

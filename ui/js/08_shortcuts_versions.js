@@ -319,6 +319,7 @@
 
   // ---- Version Picker Modal ----
   let verModalItemIdx = null;
+  let verModalInstId = null;
   let verModalItem = null;
   let verModalVersions = [];
 
@@ -326,8 +327,14 @@
     const item = lastSearchItems[idx];
     const instId = document.getElementById('targetInstanceSelect').value;
     if (!item || !instId) return;
+    await openVersionsModalForItem(item, instId, idx);
+  }
+
+  async function openVersionsModalForItem(item, instId, idx = null) {
+    if (!item || !instId) return;
 
     verModalItemIdx = idx;
+    verModalInstId = instId;
     verModalItem = item;
     verModalVersions = [];
 
@@ -353,7 +360,7 @@
 
   async function reloadVersionsModal() {
     if (!verModalItem) return;
-    const instId = document.getElementById('targetInstanceSelect').value;
+    const instId = verModalInstId || document.getElementById('targetInstanceSelect').value;
     const showAll = document.getElementById('verShowAllToggle').checked;
     const body = document.getElementById('verModalBody');
     body.innerHTML = '<div class="skeleton" style="height:62px;"></div><div class="skeleton" style="height:62px;"></div><div class="skeleton" style="height:62px;"></div>';
@@ -410,7 +417,7 @@
   async function installPickedVersion(vIdx) {
     const vEntry = verModalVersions[vIdx];
     if (!vEntry || !verModalItem) return;
-    const instId = document.getElementById('targetInstanceSelect').value;
+    const instId = verModalInstId || document.getElementById('targetInstanceSelect').value;
     const btn = document.getElementById('verPickBtn-' + vIdx);
     btn.disabled = true;
     btn.textContent = 'Загрузка...';
@@ -424,6 +431,8 @@
       // Обновляем карточку в основном списке поиска
       if (verModalItemIdx !== null) {
         markItemAsInstalled(verModalItemIdx);
+      } else if (typeof detailInstId !== 'undefined' && detailInstId && detailInstId === instId && typeof loadDetailContent === 'function') {
+        loadDetailContent();
       }
 
       const dc = Number(res.deps_count || 0);

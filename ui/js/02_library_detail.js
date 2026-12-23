@@ -378,6 +378,16 @@
       if (mySeq !== detailTabSeq || detailInstId !== myInst || detailTab !== myTab) return;
       detailItemsCache = items || [];
       renderDetailContent();
+
+      if (detailItemsCache.some(m => m && m.enriched === false) && window.pywebview.api.enrich_instance_content) {
+        window.pywebview.api.enrich_instance_content(myInst, myTab).then(res => {
+          if (mySeq !== detailTabSeq || detailInstId !== myInst || detailTab !== myTab) return;
+          if (res && res.ok && res.changed && Array.isArray(res.items)) {
+            detailItemsCache = res.items;
+            renderDetailContent();
+          }
+        }).catch(() => {});
+      }
     } catch (e) {
       if (mySeq !== detailTabSeq) return;
       area.innerHTML = `<div class="empty-box" style="color:var(--danger);">Ошибка загрузки: ${esc(e)}</div>`;
@@ -388,9 +398,11 @@
     updateDetailCountAndToggleBtn();
     const area = document.getElementById('detailContentArea');
     const q = (document.getElementById('detailFilterInput').value || '').trim().toLowerCase();
-    const list = detailItemsCache.map((m, idx) => ({ ...m, _idx: idx })).filter(m =>
-      !q || m.display_name.toLowerCase().includes(q) || m.raw_name.toLowerCase().includes(q)
-    );
+    const list = detailItemsCache.map((m, idx) => ({ ...m, _idx: idx })).filter(m => {
+      if (!q) return true;
+      return [m.display_name, m.raw_name, m.author, m.clean_filename, m.version]
+        .some(s => String(s || '').toLowerCase().includes(q));
+    });
 
     if (!list.length) {
       const emptyTexts = {
@@ -403,36 +415,112 @@
       return;
     }
 
-    area.innerHTML = list.map(m => {
-      const metaParts = [];
-      if (m.subtitle) metaParts.push(esc(m.subtitle));
-      if (m.display_name !== m.raw_name) metaParts.push(esc(m.raw_name));
-      if (!m.is_dir) metaParts.push(`${m.size_kb} КБ`);
-      if (!m.enabled) metaParts.push('Отключён');
-
+    const rowsHtml = list.map(m => {
       const upd = (detailTab === 'mod' && m.enabled) ? detailUpdatesMap[m.filename] : null;
+      const authorLine = m.author
+        ? `<div class="ct-author">
+             ${m.author_avatar ? `<img class="ct-author-avatar" src="${esc(m.author_avatar)}" alt="" loading="lazy" onerror="this.remove()" />` : ''}
+             <span>${esc(m.author)}</span>
+           </div>`
+        : (m.subtitle ? `<div class="ct-author"><span>${esc(m.subtitle)}</span></div>` : '');
+
+      const verTop = m.version
+        ? esc(m.version)
+        : (m.is_dir ? 'Папка' : `${m.size_kb} КБ`);
+      const fileLabel = m.clean_filename || m.filename;
 
       return `
-      <div class="installed-mod-row ${m.enabled ? '' : 'disabled'}">
-        ${m.icon
-          ? `<img class="inst-item-icon" src="${m.icon}" alt="" />`
-          : `<div class="inst-item-icon">${FALLBACK_CONTENT_ICONS[detailTab] || FALLBACK_CONTENT_ICONS.mod}</div>`}
-        <div style="min-width:0;flex:1;">
-          <div style="font-size:14px;font-weight:700;display:flex;align-items:center;flex-wrap:wrap;">
-            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.display_name)}</span>
+      <div class="content-table-row ${m.enabled ? '' : 'disabled'}">
+        <div class="ct-col-proj">
+          ${m.icon
+            ? `<img class="ct-icon" src="${esc(m.icon)}" loading="lazy" alt="" />`
+            : `<div class="ct-icon">${FALLBACK_CONTENT_ICONS[detailTab] || FALLBACK_CONTENT_ICONS.mod}</div>`}
+          <div class="ct-proj-meta">
+            <div class="ct-title-wrap">
+              <button type="button" class="installed-mod-link" title="Открыть страницу проекта" onclick="openDetailItemLink(${m._idx}, this)">
+                <span>${esc(m.display_name)}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              ${!m.enabled ? `<span class="ct-off-pill">Выкл.</span>` : ''}
+            </div>
+            ${authorLine}
+          </div>
+        </div>
+        <div class="ct-col-ver">
+          <div class="ct-ver-num">
+            <span>${verTop}</span>
             ${upd ? `<span class="update-pill">↑ ${esc(upd.new_version)}</span>` : ''}
           </div>
-          <div style="font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${metaParts.join(' • ')}</div>
+          <div class="ct-ver-file" title="${esc(fileLabel)}">${esc(fileLabel)}</div>
         </div>
-        ${upd ? `<button class="btn btn-cf" style="padding:7px 11px;font-size:12px;" onclick="applySingleModUpdate('${esc(m.filename)}')">Обновить</button>` : ''}
-        ${!m.is_dir ? `
-        <label class="switch">
-          <input type="checkbox" ${m.enabled ? 'checked' : ''} onchange="toggleDetailItem(${m._idx})">
-          <span class="slider"></span>
-        </label>` : ''}
-        <button class="btn btn-ghost btn-icon btn-danger" style="width:34px;height:34px;" onclick="deleteDetailItem(${m._idx})">✕</button>
+        <div class="ct-col-act">
+          ${upd ? `<button class="btn btn-cf" style="padding:6px 10px;font-size:11.5px;" onclick="applySingleModUpdate('${esc(m.filename)}')">Обновить</button>` : ''}
+          ${!m.is_dir ? `
+          <label class="switch">
+            <input type="checkbox" ${m.enabled ? 'checked' : ''} onchange="toggleDetailItem(${m._idx})">
+            <span class="slider"></span>
+          </label>` : ''}
+          <button class="btn btn-ghost btn-icon btn-danger" style="width:32px;height:32px;" title="Удалить" onclick="deleteDetailItem(${m._idx})">✕</button>
+        </div>
       </div>`;
     }).join('');
+
+    area.innerHTML = `
+      <div class="content-table">
+        <div class="content-table-head">
+          <span>Проект</span>
+          <span>Версия</span>
+          <span aria-hidden="true"></span>
+        </div>
+        ${rowsHtml}
+      </div>`;
+  }
+
+  async function openDetailItemLink(idx, btnEl) {
+    const item = detailItemsCache[idx];
+    if (!item || !window.pywebview || !window.pywebview.api) return;
+    if (item.project_id && typeof openProjectModalForItem === 'function') {
+      const route = detailTab === 'mod' ? 'mod' : detailTab;
+      await openProjectModalForItem({
+        id: item.project_id,
+        source: item.source || 'Modrinth',
+        content_type: route,
+        title: item.display_name || item.raw_name || '',
+        description: '',
+        icon_url: item.icon || '',
+        author: item.author || '',
+        downloads: 0,
+        web_url: item.slug ? `https://modrinth.com/${route}/${item.slug}` : '',
+        installed: true
+      }, detailInstId, null);
+      return;
+    }
+    if (!window.pywebview.api.resolve_installed_project) return;
+    if (btnEl && btnEl.classList.contains('is-loading')) return;
+    if (btnEl) btnEl.classList.add('is-loading');
+    try {
+      const res = await window.pywebview.api.resolve_installed_project(
+        detailInstId,
+        detailTab,
+        item.filename,
+        item.display_name || item.raw_name || ''
+      );
+      if (res && res.ok && res.item && typeof openProjectModalForItem === 'function') {
+        const projItem = { ...res.item };
+        if (!projItem.title) projItem.title = item.display_name || item.raw_name || '';
+        if (!projItem.icon_url && item.icon) projItem.icon_url = item.icon;
+        await openProjectModalForItem(projItem, detailInstId, null);
+      } else if (res && res.fallback_url) {
+        showToast('Не найден в каталоге — открываю сайт', 'warn');
+        window.pywebview.api.open_url(res.fallback_url);
+      } else {
+        showToast((res && res.error) || 'Страница проекта не найдена', 'warn');
+      }
+    } catch (_e) {
+      showToast('Не удалось открыть страницу проекта', 'warn');
+    } finally {
+      if (btnEl) btnEl.classList.remove('is-loading');
+    }
   }
 
   async function checkDetailModUpdates() {

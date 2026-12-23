@@ -5,6 +5,10 @@
   let skinZoom = 1.0;
   let skinAnimMode = 'walk';
   let skinShowCape = true;
+  let skinHasRealCape = false;
+  let skinAutoRotate = (function() {
+    try { return localStorage.getItem('gp_skin_autorotate') !== '0'; } catch (_e) { return true; }
+  })();
   let skinSlim = false;
   let skinDragging = false;
   let skinDragX = 0, skinDragY = 0;
@@ -137,6 +141,39 @@
     addQuad([x0,y1,z0], [x1,y1,z0], [x1,y1,z1], [x0,y1,z1], 0, 1, 0,  u + d, v, w, d, mirrorX);
     // Bottom (-Y)
     addQuad([x0,y0,z1], [x1,y0,z1], [x1,y0,z0], [x0,y0,z0], 0, -1, 0, u + d + w, v, w, d, mirrorX);
+  }
+
+  // Real Minecraft cape UV mapping (64x32): outer back face (-Z) is (1,1,10,16), inner front face (+Z) is (12,1,10,16)
+  function pushCapeBox(verts, cx, cy, cz, w, h, d) {
+    const hw = w / 2, hh = h / 2, hd = d / 2;
+    const x0 = cx - hw, x1 = cx + hw;
+    const y0 = cy - hh, y1 = cy + hh;
+    const z0 = cz - hd, z1 = cz + hd;
+    const tw = 64, th = 32;
+    const addQuad = (p0, p1, p2, p3, nx, ny, nz, rx, ry, rw, rh) => {
+      const u0 = rx / tw, u1 = (rx + rw) / tw;
+      const v0 = ry / th, v1 = (ry + rh) / th;
+      verts.push(
+        p0[0], p0[1], p0[2], nx, ny, nz, u0, v0,
+        p2[0], p2[1], p2[2], nx, ny, nz, u1, v1,
+        p1[0], p1[1], p1[2], nx, ny, nz, u1, v0,
+        p0[0], p0[1], p0[2], nx, ny, nz, u0, v0,
+        p3[0], p3[1], p3[2], nx, ny, nz, u0, v1,
+        p2[0], p2[1], p2[2], nx, ny, nz, u1, v1,
+      );
+    };
+    // Outer back (-Z) faces viewer when looking at player's back
+    addQuad([x1,y1,z0], [x0,y1,z0], [x0,y0,z0], [x1,y0,z0], 0, 0, -1, 1, 1, 10, 16);
+    // Inner face (+Z) touches player's back
+    addQuad([x0,y1,z1], [x1,y1,z1], [x1,y0,z1], [x0,y0,z1], 0, 0, 1, 12, 1, 10, 16);
+    // Right edge (-X)
+    addQuad([x0,y1,z0], [x0,y1,z1], [x0,y0,z1], [x0,y0,z0], -1, 0, 0, 0, 1, 1, 16);
+    // Left edge (+X)
+    addQuad([x1,y1,z1], [x1,y1,z0], [x1,y0,z0], [x1,y0,z1], 1, 0, 0, 11, 1, 1, 16);
+    // Top (+Y)
+    addQuad([x0,y1,z0], [x1,y1,z0], [x1,y1,z1], [x0,y1,z1], 0, 1, 0, 1, 0, 10, 1);
+    // Bottom (-Y)
+    addQuad([x0,y0,z1], [x1,y0,z1], [x1,y0,z0], [x0,y0,z0], 0, -1, 0, 11, 0, 10, 1);
   }
 
   function makeGlBuffer(gl, arr) {
@@ -287,7 +324,7 @@
       lLegBase: buildPart(v => pushMcBox(v, 0, -6, 0, 4, 12, 4, isLegacy ? 0 : 16, isLegacy ? 16 : 48, tw, th, 0, isLegacy)),
       lLegOver: isLegacy ? null : buildPart(v => pushMcBox(v, 0, -6, 0, 4, 12, 4, 0, 48, tw, th, 0.3)),
 
-      cape: buildPart(v => pushMcBox(v, 0, -8, -0.5, 10, 16, 1, 0, 0, 64, 32, 0)),
+      cape: buildPart(v => pushCapeBox(v, 0, -8, -0.5, 10, 16, 1)),
     };
   }
 
@@ -326,13 +363,7 @@
     const res = await window.pywebview.api.get_skin_texture(username, atype);
     if (res && res.ok && res.uri) {
       if (typeof res.slim === 'boolean' && res.slim !== skinSlim) {
-        skinSlim = res.slim;
-        const btn = document.getElementById('sModelBtn');
-        if (btn) {
-          btn.textContent = skinSlim ? 'Alex' : 'Steve';
-          btn.classList.toggle('active', skinSlim);
-        }
-        rebuildSkinMeshes();
+        setSkinModelUI(res.slim);
       }
       applySkinDataUri(res.uri);
     } else {
@@ -351,14 +382,75 @@
     }
   }
 
-  function toggleSkinModel() {
-    skinSlim = !skinSlim;
+  function applyCapeDataUri(uri) {
+    if (!initWebGLSkinEngine()) return;
+    const gl = skinGL.gl;
+    const capeBtn = document.getElementById('sCapeBtn');
+    if (!uri) {
+      skinHasRealCape = false;
+      skinShowCape = false;
+      if (capeBtn) capeBtn.classList.remove('active');
+      gl.bindTexture(gl.TEXTURE_2D, capeTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, buildEmeraldCapeCanvas());
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.width || 64;
+      c.height = img.height || 32;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0);
+      gl.bindTexture(gl.TEXTURE_2D, capeTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      skinHasRealCape = true;
+      skinShowCape = true;
+      if (capeBtn) capeBtn.classList.add('active');
+    };
+    img.onerror = () => {
+      skinHasRealCape = false;
+      skinShowCape = false;
+      if (capeBtn) capeBtn.classList.remove('active');
+    };
+    img.src = uri;
+  }
+
+  function setSkinModelUI(slim) {
+    skinSlim = Boolean(slim);
     const btn = document.getElementById('sModelBtn');
     if (btn) {
       btn.textContent = skinSlim ? 'Alex' : 'Steve';
       btn.classList.toggle('active', skinSlim);
     }
+    const cBtn = document.getElementById('cosModelClassic');
+    const sBtn = document.getElementById('cosModelSlim');
+    if (cBtn) cBtn.classList.toggle('active', !skinSlim);
+    if (sBtn) sBtn.classList.toggle('active', skinSlim);
     rebuildSkinMeshes();
+  }
+
+  function syncSkinAutoRotateBtn() {
+    const btn = document.getElementById('sRotBtn');
+    if (!btn) return;
+    btn.classList.toggle('active', skinAutoRotate);
+    btn.title = skinAutoRotate ? 'Автовращение включено (нажми, чтобы остановить)' : 'Автовращение выключено (нажми, чтобы включить)';
+  }
+
+  function toggleSkinAutoRotate() {
+    skinAutoRotate = !skinAutoRotate;
+    try { localStorage.setItem('gp_skin_autorotate', skinAutoRotate ? '1' : '0'); } catch (_e) {}
+    syncSkinAutoRotateBtn();
+  }
+
+  function toggleSkinModel() {
+    if (typeof changeMcSkinVariant === 'function' && state && state.active_account_type === 'msa') {
+      changeMcSkinVariant(skinSlim ? 'classic' : 'slim');
+      return;
+    }
+    setSkinModelUI(!skinSlim);
   }
 
   function setSkinAnim(mode) {
@@ -402,6 +494,7 @@
 
   function startSkin3D(username, accountType = null) {
     if (!initWebGLSkinEngine()) return;
+    syncSkinAutoRotateBtn();
     loadSkin3DForUser(username, accountType);
     if (skinRafId) cancelAnimationFrame(skinRafId);
     const tStart = performance.now();
@@ -427,7 +520,7 @@
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
       const t = (now - tStart) * 0.001;
-      if (!skinDragging) skinYaw += 0.0065;
+      if (!skinDragging && skinAutoRotate) skinYaw += 0.0065;
 
       let bob = 0, armR = 0, armL = 0, armRz = -0.05, armLz = 0.05, legR = 0, legL = 0, headY = 0, headX = 0, capeX = 0.16;
 
