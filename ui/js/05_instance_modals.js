@@ -140,7 +140,7 @@
 
     if (res.has_update) {
       const latest = res.latest_version || '';
-      const cur = res.current_version || '1.2.1';
+      const cur = res.current_version || '1.3.0';
       if (pill) {
         pill.style.display = 'inline-flex';
         pill.title = `Доступно обновление v${latest} — нажмите, чтобы посмотреть`;
@@ -179,7 +179,7 @@
       checkBtn.title = 'Проверить обновления';
       checkBtn.setAttribute('aria-label', 'Проверить обновления');
     }
-    const cur = res.current_version || '1.2.1';
+    const cur = res.current_version || '1.3.0';
     if (title) title.textContent = `Установлена актуальная версия (v${cur})`;
     if (sub) sub.textContent = 'Новых релизов на GitHub пока нет';
   }
@@ -557,23 +557,50 @@
     }
   }
 
-  // ---- Delete ----
+  // ---- Confirm Modal (reusable) ----
+  let pendingConfirmAction = null;
+
+  function openConfirmModal({ title, text, confirmLabel = 'Подтвердить', danger = true, onConfirm }) {
+    pendingConfirmAction = typeof onConfirm === 'function' ? onConfirm : null;
+    const titleEl = document.getElementById('confirmTitle');
+    const textEl = document.getElementById('confirmText');
+    const okBtn = document.getElementById('confirmOkBtn');
+    if (titleEl) titleEl.textContent = title || 'Подтверждение';
+    if (textEl) textEl.textContent = text || '';
+    if (okBtn) {
+      okBtn.textContent = confirmLabel;
+      okBtn.classList.toggle('btn-danger-solid', Boolean(danger));
+      okBtn.classList.toggle('btn-primary', !danger);
+    }
+    document.getElementById('confirmModal').classList.add('open');
+  }
+
   function askDeleteInst(id) {
     pendingDeleteId = id;
     const inst = (state && state.instances || []).find(i => i.id === id);
     const name = inst ? inst.name : id;
-    document.getElementById('confirmText').textContent = `Удалить сборку «${name}» и все файлы в её папке? Скачанный Minecraft и Java останутся на месте.`;
-    document.getElementById('confirmModal').classList.add('open');
+    openConfirmModal({
+      title: 'Удаление сборки',
+      text: `Удалить сборку «${name}» и все файлы в её папке? Скачанный Minecraft и Java останутся на месте.`,
+      confirmLabel: 'Удалить',
+      danger: true,
+      onConfirm: async () => {
+        state = await window.pywebview.api.delete_instance(id);
+        if (detailInstId === id) { detailInstId = null; switchView('library'); }
+        renderAll();
+        showToast('Сборка удалена');
+      }
+    });
   }
-  function closeConfirm() { pendingDeleteId = null; document.getElementById('confirmModal').classList.remove('open'); }
+  function closeConfirm() {
+    pendingDeleteId = null;
+    pendingConfirmAction = null;
+    document.getElementById('confirmModal').classList.remove('open');
+  }
   document.getElementById('confirmOkBtn').onclick = async function() {
-    if (!pendingDeleteId) return;
-    const id = pendingDeleteId;
+    const action = pendingConfirmAction;
     closeConfirm();
-    state = await window.pywebview.api.delete_instance(id);
-    if (detailInstId === id) { detailInstId = null; switchView('library'); }
-    renderAll();
-    showToast('Сборка удалена');
+    if (action) await action();
   };
 
   // ---- Create Instance ----
@@ -581,6 +608,8 @@
     selectedLoader = loader;
     document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.loader === loader));
     document.getElementById('vanillaFilters').style.display = loader === 'Vanilla' ? 'flex' : 'none';
+    const vf = document.getElementById('verFilterInput');
+    if (vf) vf.placeholder = loader === 'Vanilla' ? 'Поиск версии (напр. b1.7)' : 'Поиск версии (напр. 1.21.4)';
     populateVersionSelect(true);
     updateCreatePreview();
   }
@@ -644,7 +673,7 @@
     const cardAccentVar = isCustom ? `--card-accent:${col};--card-glow:${hexToRgba(col, 0.36)};` : '';
     const hasCustomImg = typeof createCustomIconUri !== 'undefined' && Boolean(createCustomIconUri);
     const posterBg = hasCustomImg
-      ? `<img class="inst-poster-media" src="${createCustomIconUri}" alt="" />
+      ? `<img class="inst-poster-media" src="${createCustomIconUri}" alt="" onload="handlePosterImgLoad(this)" />
          <div class="inst-poster-center">
            <div class="inst-poster-emblem"><img src="${createCustomIconUri}" alt="" /></div>
          </div>`
@@ -681,18 +710,46 @@
       </div>`;
   }
 
+  function populateCreateCopySettingsSelect() {
+    const field = document.getElementById('copySettingsField');
+    const sel = document.getElementById('createCopySettingsFrom');
+    if (!field || !sel) return;
+    const sources = ((state && state.instances) || []).filter(i => i.has_settings_files);
+    if (!sources.length) {
+      field.style.display = 'none';
+      sel.innerHTML = `<option value="">Не переносить (чистая сборка)</option>`;
+      syncCustomSelect(sel);
+      return;
+    }
+    const prev = sel.value;
+    field.style.display = 'block';
+    sel.innerHTML = `<option value="">Не переносить (чистая сборка)</option>` + sources.map(inst =>
+      `<option value="${esc(inst.id)}">${esc(inst.name)} (${esc(inst.loader)} ${esc(inst.version)})</option>`
+    ).join('');
+    if (prev && sources.some(i => i.id === prev)) sel.value = prev;
+    syncCustomSelect(sel);
+  }
+
   async function createInstance() {
     const name = document.getElementById('newInstName').value;
     const version = document.getElementById('newInstVersion').value;
     if (!version) { showToast('Выбери версию Minecraft', 'warn'); return; }
-    state = await window.pywebview.api.create_instance(name, selectedLoader, version, createIcon, createColor, createCustomIconPath);
+    const copySel = document.getElementById('createCopySettingsFrom');
+    const copyFrom = copySel ? (copySel.value || '').trim() : '';
+    state = await window.pywebview.api.create_instance(
+      name, selectedLoader, version, createIcon, createColor, createCustomIconPath, copyFrom
+    );
     document.getElementById('newInstName').value = '';
     createCustomIconPath = '';
     createCustomIconUri = '';
+    if (copySel) {
+      copySel.value = '';
+      syncCustomSelect(copySel);
+    }
     updateCreateCustomIconPreview();
     updateCreatePreview();
     renderAll();
     switchView('library');
-    showToast('Сборка создана!');
+    showToast(copyFrom ? 'Сборка создана (настройки перенесены)!' : 'Сборка создана!');
   }
 

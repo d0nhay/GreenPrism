@@ -245,9 +245,19 @@
   }
 
   // ---------------- Fullscreen Instance Detail View ----------------
+  let detailBackupsCache = [];
+  let detailServersCache = [];
+  let detailServersPingSeq = 0;
+  let detailModpackUpdateInfo = null;
+  let detailLogLevel = 'all';
+  let detailLogQuery = '';
+
   async function openInstanceDetail(instId, _fromHistory = false) {
     detailInstId = instId;
     detailUpdatesMap = {};
+    detailModpackUpdateInfo = null;
+    detailLogLevel = 'all';
+    detailLogQuery = '';
     const inst = state.instances.find(i => i.id === instId);
     if (!inst) return;
 
@@ -257,9 +267,13 @@
     document.getElementById('detailFilterInput').value = '';
 
     renderDetailHeader();
+    renderDetailModpackUpdateUI();
     switchView('instance', null, null, _fromHistory);
     const isCustom = !isDefaultInstColor(inst.color);
     setAmbient(isCustom ? inst.color : null);
+    if (inst.modpack_meta && inst.modpack_meta.project_id) {
+      checkDetailModpackUpdate(true);
+    }
     await setDetailTab(detailTab);
   }
 
@@ -292,8 +306,13 @@
       document.getElementById('clearCoverBtn').style.display = 'none';
     }
 
+    const mpMeta = inst.modpack_meta && inst.modpack_meta.project_id ? inst.modpack_meta : null;
+    const mpMenuBtn = document.getElementById('checkMpUpdateMenuItem');
+    if (mpMenuBtn) mpMenuBtn.style.display = mpMeta ? 'inline-flex' : 'none';
+
     document.getElementById('detailTags').innerHTML = `
       <span class="tag">${LOADER_ICONS[inst.loader] || ''} ${esc(inst.loader)} ${esc(inst.version)}</span>
+      ${mpMeta && mpMeta.version_name ? `<span class="tag" title="Версия установленного модпака (${esc(mpMeta.source || '')})">📦 ${esc(mpMeta.version_name)}</span>` : ''}
       ${inst.loader !== 'Vanilla' ? `<span class="tag">${inst.mods_count} мод.</span>` : ''}
       <span class="tag">⏱ ${fmtPlaytime(inst.playtime_sec)}</span>
       ${inst.server_address ? `<span class="server-status-pill" id="detailServerPing" title="Обновить статус сервера" onclick="pingDetailServer('${esc(inst.server_address)}')"><span class="srv-dot-wait"></span><span>${esc(inst.server_address)} • опрос...</span></span>` : ''}
@@ -355,6 +374,10 @@
       filterEl.style.display = 'none';
       addBtn.textContent = 'Папка бэкапов';
       await loadDetailWorlds();
+    } else if (tab === 'servers') {
+      filterEl.style.display = 'none';
+      addBtn.textContent = 'Обновить пинг';
+      await loadDetailServers();
     } else if (tab === 'screenshots') {
       filterEl.style.display = 'none';
       addBtn.textContent = 'Папка скриншотов';
@@ -573,19 +596,25 @@
     const area = document.getElementById('detailContentArea');
     area.innerHTML = '<div class="skeleton" style="height:68px;"></div>';
     try {
-      const worlds = await window.pywebview.api.get_instance_worlds(myInst);
+      const [worlds, backups] = await Promise.all([
+        window.pywebview.api.get_instance_worlds(myInst),
+        window.pywebview.api.get_world_backups(myInst),
+      ]);
       if (mySeq !== detailTabSeq || detailInstId !== myInst || detailTab !== 'worlds') return;
       detailWorldsCache = worlds || [];
+      detailBackupsCache = backups || [];
     } catch (e) {
       if (mySeq !== detailTabSeq) return;
       area.innerHTML = `<div class="empty-box" style="color:var(--danger);">Ошибка загрузки миров: ${esc(e)}</div>`;
       return;
     }
-    if (!detailWorldsCache.length) {
+    if (!detailWorldsCache.length && !detailBackupsCache.length) {
       area.innerHTML = `<div class="empty-box">В этой сборке ещё нет одиночных миров (папка saves пуста).</div>`;
       return;
     }
-    area.innerHTML = detailWorldsCache.map((w, i) => `
+    let html = '';
+    if (detailWorldsCache.length) {
+      html += detailWorldsCache.map((w, i) => `
       <div class="installed-mod-row">
         ${w.icon
           ? `<img class="world-icon" src="${w.icon}" alt="" />`
@@ -594,25 +623,351 @@
           <div style="font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(w.folder)}</div>
           <div style="font-size:12px;color:var(--muted);">${w.size_mb} МБ • Изменён ${esc(w.modified)}</div>
         </div>
-        <button class="btn btn-primary" style="padding:8px 13px;font-size:12.5px;" id="bkpBtn-${i}" onclick="backupDetailWorld(${i})">Бэкап (.zip)</button>
-        <button class="btn btn-ghost btn-icon" title="Открыть папку мира" onclick="window.pywebview.api.open_instance_folder('${esc(detailInstId)}', 'saves/${esc(w.folder)}')">
+        ${w.can_quick_play ? `<button class="btn btn-primary" style="padding:8px 13px;font-size:12.5px;" title="Запустить игру сразу в этот мир" onclick="playDetailWorld(${i})"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>Играть</button>` : ''}
+        <button class="btn btn-ghost" style="padding:8px 12px;font-size:12.5px;" id="bkpBtn-${i}" onclick="backupDetailWorld(${i})">Бэкап (.zip)</button>
+        <button class="btn btn-ghost btn-icon" title="Открыть папку мира" onclick="openDetailWorldFolder(${i})">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         </button>
+        <button class="btn btn-ghost btn-icon btn-danger" style="width:32px;height:32px;" title="Удалить мир" onclick="askDeleteDetailWorld(${i})">✕</button>
       </div>
     `).join('');
+    } else {
+      html += `<div class="empty-box" style="padding:20px;">Одиночных миров в saves нет — ниже можно восстановить мир из бэкапа.</div>`;
+    }
+
+    if (detailBackupsCache.length) {
+      html += `<div class="world-backups-section">
+        <div class="world-backups-head">Бэкапы миров (${detailBackupsCache.length})</div>` +
+        detailBackupsCache.map((b, i) => `
+          <div class="installed-mod-row">
+            <div class="world-icon backup-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
+            </div>
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(b.world_folder)}</div>
+              <div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(b.filename)}">${esc(b.filename)} • ${b.size_mb} МБ • ${esc(b.modified)}</div>
+            </div>
+            <button class="btn btn-ghost" style="padding:8px 12px;font-size:12.5px;" id="rstBtn-${i}" onclick="askRestoreWorldBackup(${i})">Восстановить</button>
+            <button class="btn btn-ghost btn-icon btn-danger" style="width:32px;height:32px;" title="Удалить бэкап" onclick="askDeleteWorldBackup(${i})">✕</button>
+          </div>
+        `).join('') +
+      `</div>`;
+    }
+    area.innerHTML = html;
+  }
+
+  function playDetailWorld(idx) {
+    const w = detailWorldsCache[idx];
+    if (!w) return;
+    launchInst(detailInstId, false, w.folder);
+  }
+
+  function openDetailWorldFolder(idx) {
+    const w = detailWorldsCache[idx];
+    if (!w) return;
+    window.pywebview.api.open_instance_folder(detailInstId, `saves/${w.folder}`);
   }
 
   async function backupDetailWorld(idx) {
     const w = detailWorldsCache[idx];
     if (!w) return;
     const btn = document.getElementById('bkpBtn-' + idx);
-    btn.disabled = true;
-    btn.textContent = 'Архивация...';
+    if (btn) { btn.disabled = true; btn.textContent = 'Архивация...'; }
     const res = await window.pywebview.api.backup_world(detailInstId, w.folder);
-    btn.disabled = false;
-    btn.textContent = 'Бэкап (.zip)';
-    if (res.ok) showToast(`Бэкап сохранён: ${res.filename} (${res.size_mb} МБ)`);
-    else showToast(res.error || 'Ошибка бэкапа', 'error');
+    if (btn) { btn.disabled = false; btn.textContent = 'Бэкап (.zip)'; }
+    if (res.ok) {
+      showToast(`Бэкап сохранён: ${res.filename} (${res.size_mb} МБ)`);
+      await loadDetailWorlds();
+    } else {
+      showToast(res.error || 'Ошибка бэкапа', 'error');
+    }
+  }
+
+  function askDeleteDetailWorld(idx) {
+    const w = detailWorldsCache[idx];
+    if (!w) return;
+    openConfirmModal({
+      title: 'Удаление мира',
+      text: `Удалить мир «${w.folder}» (${w.size_mb} МБ) безвозвратно? Перед удалением можно создать бэкап.`,
+      confirmLabel: 'Удалить',
+      danger: true,
+      onConfirm: async () => {
+        const res = await window.pywebview.api.delete_world(detailInstId, w.folder);
+        if (res && res.ok) {
+          showToast(`Мир «${w.folder}» удалён`);
+          await loadDetailWorlds();
+        } else {
+          showToast((res && res.error) || 'Не удалось удалить мир', 'error');
+        }
+      }
+    });
+  }
+
+  function askRestoreWorldBackup(idx) {
+    const b = detailBackupsCache[idx];
+    if (!b) return;
+    const exists = detailWorldsCache.some(w => w.folder === b.world_folder);
+    openConfirmModal({
+      title: 'Восстановление бэкапа',
+      text: exists
+        ? `Восстановить мир «${b.world_folder}» из «${b.filename}»? Текущая папка мира будет заменена.`
+        : `Распаковать бэкап «${b.filename}» как мир «${b.world_folder}»?`,
+      confirmLabel: 'Восстановить',
+      danger: false,
+      onConfirm: async () => {
+        const btn = document.getElementById('rstBtn-' + idx);
+        if (btn) { btn.disabled = true; btn.textContent = 'Восстановление...'; }
+        const res = await window.pywebview.api.restore_world_backup(detailInstId, b.filename);
+        if (btn) { btn.disabled = false; btn.textContent = 'Восстановить'; }
+        if (res && res.ok) {
+          showToast(`Мир «${res.world_folder}» восстановлен`);
+          await loadDetailWorlds();
+        } else {
+          showToast((res && res.error) || 'Не удалось восстановить бэкап', 'error');
+        }
+      }
+    });
+  }
+
+  function askDeleteWorldBackup(idx) {
+    const b = detailBackupsCache[idx];
+    if (!b) return;
+    openConfirmModal({
+      title: 'Удаление бэкапа',
+      text: `Удалить архив бэкапа «${b.filename}» (${b.size_mb} МБ)?`,
+      confirmLabel: 'Удалить',
+      danger: true,
+      onConfirm: async () => {
+        const res = await window.pywebview.api.delete_world_backup(detailInstId, b.filename);
+        if (res && res.ok) {
+          showToast('Бэкап удалён');
+          await loadDetailWorlds();
+        } else {
+          showToast((res && res.error) || 'Не удалось удалить бэкап', 'error');
+        }
+      }
+    });
+  }
+
+  function renderDetailModpackUpdateUI() {
+    const btn = document.getElementById('detailMpUpdateBtn');
+    if (!btn) return;
+    if (detailModpackUpdateInfo && detailModpackUpdateInfo.has_update) {
+      btn.style.display = 'inline-flex';
+      btn.textContent = `↑ Обновить модпак (${detailModpackUpdateInfo.latest_version_name || 'новая версия'})`;
+    } else {
+      btn.style.display = 'none';
+    }
+  }
+
+  async function checkDetailModpackUpdate(silent = false) {
+    const myInst = detailInstId;
+    if (!myInst || !window.pywebview.api.check_modpack_update) return;
+    try {
+      const res = await window.pywebview.api.check_modpack_update(myInst);
+      if (detailInstId !== myInst) return;
+      if (!res || !res.ok) {
+        if (!silent) showToast((res && res.error) || 'Не удалось проверить обновление модпака', 'warn');
+        return;
+      }
+      detailModpackUpdateInfo = res;
+      renderDetailModpackUpdateUI();
+      if (!silent) {
+        if (res.has_update) showToast(`Доступно обновление модпака: ${res.latest_version_name}`, 'warn');
+        else showToast('Установлена последняя версия модпака');
+      }
+    } catch (_e) {
+      if (!silent) showToast('Ошибка проверки обновления модпака', 'warn');
+    }
+  }
+
+  function promptUpdateDetailModpack() {
+    const info = detailModpackUpdateInfo;
+    if (!info || !info.has_update || !detailInstId) return;
+    const myInst = detailInstId;
+    openConfirmModal({
+      title: 'Обновление модпака',
+      text: `Обновить модпак с «${info.current_version || '?'}» до «${info.latest_version_name}»? Миры (saves), скриншоты, бэкапы, options.txt и servers.dat сохранятся.`,
+      confirmLabel: 'Обновить',
+      danger: false,
+      onConfirm: async () => {
+        const btn = document.getElementById('detailMpUpdateBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'Обновление...'; }
+        const res = await window.pywebview.api.update_installed_modpack(myInst, info.latest_version_id || null);
+        if (btn) btn.disabled = false;
+        if (res && res.ok) {
+          state = res.state;
+          detailModpackUpdateInfo = null;
+          renderAll();
+          renderDetailModpackUpdateUI();
+          if (detailInstId === myInst && detailTab === 'mod') loadDetailContent();
+          showToast(`Модпак обновлён до ${res.new_version}!`);
+          if (res.skipped_mods && res.skipped_mods.length && typeof window.onCurseForgeSkippedMods === 'function') {
+            const inst = state.instances.find(i => i.id === myInst);
+            window.onCurseForgeSkippedMods(myInst, inst ? inst.name : '', res.skipped_mods);
+          }
+        } else {
+          renderDetailModpackUpdateUI();
+          showToast((res && res.error) || 'Не удалось обновить модпак', 'error');
+        }
+      }
+    });
+  }
+
+  async function loadDetailServers() {
+    const mySeq = ++detailTabSeq;
+    const myInst = detailInstId;
+    const area = document.getElementById('detailContentArea');
+    area.innerHTML = '<div class="skeleton" style="height:64px;"></div>';
+    try {
+      const servers = await window.pywebview.api.get_instance_servers(myInst);
+      if (mySeq !== detailTabSeq || detailInstId !== myInst || detailTab !== 'servers') return;
+      detailServersCache = servers || [];
+    } catch (e) {
+      if (mySeq !== detailTabSeq) return;
+      area.innerHTML = `<div class="empty-box" style="color:var(--danger);">Ошибка загрузки servers.dat: ${esc(e)}</div>`;
+      return;
+    }
+    renderDetailServersList();
+    pingAllDetailServers();
+  }
+
+  function renderDetailServersList() {
+    const area = document.getElementById('detailContentArea');
+    const addBar = `
+      <div class="server-add-bar">
+        <input id="newServerName" class="input" style="max-width:200px;padding:8px 11px;font-size:12.5px;" placeholder="Название (напр. Друзья)" onkeydown="if(event.key==='Enter') addDetailServer()" />
+        <input id="newServerIp" class="input" style="flex:1;min-width:190px;padding:8px 11px;font-size:12.5px;" placeholder="IP сервера (play.server.net:25565)" onkeydown="if(event.key==='Enter') addDetailServer()" />
+        <button type="button" class="btn btn-primary" style="padding:8px 14px;font-size:12.5px;" onclick="addDetailServer()">+ Добавить</button>
+      </div>`;
+
+    if (!detailServersCache.length) {
+      area.innerHTML = addBar + `<div class="empty-box">Список серверов (servers.dat) пуст. Добавьте сервер выше — он сразу появится и в игре.</div>`;
+      return;
+    }
+
+    const rows = detailServersCache.map((s, i) => `
+      <div class="installed-mod-row">
+        <div class="world-icon server-row-icon" id="srvIconWrap-${i}">
+          ${s.icon
+            ? `<img class="world-icon" src="${esc(s.icon)}" alt="" style="border:none;" />`
+            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>`}
+        </div>
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s.name)}</span>
+            <span class="server-ping-badge is-wait" id="srvStatus-${i}"><span class="srv-dot-wait"></span>опрос...</span>
+          </div>
+          <div class="server-motd" id="srvMotd-${i}">${esc(s.ip)}</div>
+        </div>
+        <button type="button" class="btn btn-primary" style="padding:8px 13px;font-size:12.5px;" title="Запустить игру сразу на этот сервер" onclick="joinDetailServer(${i})">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          Зайти
+        </button>
+        <button type="button" class="btn btn-ghost btn-icon" title="Скопировать IP" onclick="copyDetailServerIp(${i})">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+        <button type="button" class="btn btn-ghost btn-icon btn-danger" style="width:32px;height:32px;" title="Удалить сервер" onclick="askDeleteDetailServer(${i})">✕</button>
+      </div>
+    `).join('');
+
+    area.innerHTML = addBar + rows;
+  }
+
+  async function pingAllDetailServers() {
+    const seq = ++detailServersPingSeq;
+    const myInst = detailInstId;
+    detailServersCache.forEach((s, i) => {
+      const badge = document.getElementById(`srvStatus-${i}`);
+      if (badge) {
+        badge.className = 'server-ping-badge is-wait';
+        badge.innerHTML = `<span class="srv-dot-wait"></span>опрос...`;
+      }
+      window.pywebview.api.ping_mc_server(s.ip).then(res => {
+        if (seq !== detailServersPingSeq || detailInstId !== myInst || detailTab !== 'servers') return;
+        const b = document.getElementById(`srvStatus-${i}`);
+        const motd = document.getElementById(`srvMotd-${i}`);
+        const icoWrap = document.getElementById(`srvIconWrap-${i}`);
+        if (!b) return;
+        if (res && res.ok) {
+          b.className = 'server-ping-badge is-online';
+          b.innerHTML = `<span class="srv-dot-on"></span>${res.online}/${res.max} • ${res.ping_ms} мс`;
+          if (motd) {
+            motd.textContent = res.motd ? `${s.ip} — ${res.motd}` : `${s.ip}${res.version ? ` • ${res.version}` : ''}`;
+          }
+          if (icoWrap && !s.icon && typeof res.favicon === 'string' && res.favicon.startsWith('data:image/')) {
+            icoWrap.innerHTML = `<img class="world-icon" src="${res.favicon.replace(/[\r\n]/g, '')}" alt="" style="border:none;" />`;
+          }
+        } else {
+          b.className = 'server-ping-badge is-offline';
+          b.innerHTML = `<span class="srv-dot-off"></span>оффлайн`;
+        }
+      }).catch(() => {
+        if (seq !== detailServersPingSeq) return;
+        const b = document.getElementById(`srvStatus-${i}`);
+        if (b) {
+          b.className = 'server-ping-badge is-offline';
+          b.innerHTML = `<span class="srv-dot-off"></span>оффлайн`;
+        }
+      });
+    });
+  }
+
+  async function addDetailServer() {
+    const nameEl = document.getElementById('newServerName');
+    const ipEl = document.getElementById('newServerIp');
+    if (!ipEl) return;
+    const ip = (ipEl.value || '').trim();
+    const name = nameEl ? (nameEl.value || '').trim() : '';
+    if (!ip) { showToast('Введите IP адрес сервера', 'warn'); ipEl.focus(); return; }
+    const res = await window.pywebview.api.add_instance_server(detailInstId, name, ip);
+    if (res && res.ok) {
+      detailServersCache = res.servers || [];
+      renderDetailServersList();
+      pingAllDetailServers();
+      showToast('Сервер добавлен в servers.dat');
+    } else {
+      showToast((res && res.error) || 'Не удалось добавить сервер', 'error');
+    }
+  }
+
+  function joinDetailServer(idx) {
+    const s = detailServersCache[idx];
+    if (!s) return;
+    launchInst(detailInstId, false, null, s.ip);
+  }
+
+  async function copyDetailServerIp(idx) {
+    const s = detailServersCache[idx];
+    if (!s) return;
+    try {
+      await navigator.clipboard.writeText(s.ip);
+      showToast(`IP скопирован: ${s.ip}`);
+    } catch {
+      showToast('Не удалось скопировать IP', 'warn');
+    }
+  }
+
+  function askDeleteDetailServer(idx) {
+    const s = detailServersCache[idx];
+    if (!s) return;
+    openConfirmModal({
+      title: 'Удаление сервера',
+      text: `Удалить сервер «${s.name}» (${s.ip}) из servers.dat этой сборки?`,
+      confirmLabel: 'Удалить',
+      danger: true,
+      onConfirm: async () => {
+        const res = await window.pywebview.api.delete_instance_server(detailInstId, s.index);
+        if (res && res.ok) {
+          detailServersCache = res.servers || [];
+          renderDetailServersList();
+          pingAllDetailServers();
+          showToast('Сервер удалён');
+        } else {
+          showToast((res && res.error) || 'Не удалось удалить сервер', 'error');
+        }
+      }
+    });
   }
 
   let shotsOffset = 0;
@@ -804,12 +1159,89 @@
     return false;
   }
 
+  function classifyLogLine(line) {
+    if (/ERROR|Exception|FATAL|Caused by/i.test(line)) return 'error';
+    if (/WARN/i.test(line)) return 'warn';
+    if (line.startsWith('[GreenPrism]')) return 'sys';
+    return 'info';
+  }
+
+  function logLineMatchesFilter(line) {
+    if (detailLogLevel === 'warn' && classifyLogLine(line) !== 'warn') return false;
+    if (detailLogLevel === 'error' && classifyLogLine(line) !== 'error') return false;
+    if (detailLogQuery && !String(line).toLowerCase().includes(detailLogQuery)) return false;
+    return true;
+  }
+
   function formatLogLine(line) {
+    const lvl = classifyLogLine(line);
     let cls = 'log-line';
-    if (/ERROR|Exception|FATAL|Caused by/i.test(line)) cls += ' log-err';
-    else if (/WARN/i.test(line)) cls += ' log-warn';
-    else if (line.startsWith('[GreenPrism]')) cls += ' log-sys';
+    if (lvl === 'error') cls += ' log-err';
+    else if (lvl === 'warn') cls += ' log-warn';
+    else if (lvl === 'sys') cls += ' log-sys';
     return `<div class="${cls}">${esc(line)}</div>`;
+  }
+
+  function updateLogFilterCounts() {
+    let warns = 0;
+    let errs = 0;
+    for (const line of detailLogsCache) {
+      const lvl = classifyLogLine(line);
+      if (lvl === 'warn') warns += 1;
+      else if (lvl === 'error') errs += 1;
+    }
+    const wEl = document.getElementById('logWarnCount');
+    const eEl = document.getElementById('logErrCount');
+    const wBtn = document.querySelector('.log-filter-pills [data-ll="warn"]');
+    const eBtn = document.querySelector('.log-filter-pills [data-ll="error"]');
+    if (wEl) wEl.textContent = warns ? ` ${warns}` : '';
+    if (eEl) eEl.textContent = errs ? ` ${errs}` : '';
+    if (wBtn) wBtn.classList.toggle('has-hits', warns > 0);
+    if (eBtn) eBtn.classList.toggle('has-hits', errs > 0);
+  }
+
+  function setDetailLogLevel(level) {
+    detailLogLevel = level;
+    document.querySelectorAll('.log-filter-pills button').forEach(b =>
+      b.classList.toggle('active', b.dataset.ll === level)
+    );
+    renderFilteredLogs(true);
+  }
+
+  function onLogSearchInput(val) {
+    detailLogQuery = String(val || '').trim().toLowerCase();
+    renderFilteredLogs(false);
+  }
+
+  function renderFilteredLogs(scrollToBottom = false) {
+    const box = document.getElementById('liveLogBox');
+    if (!box) return;
+    if (!detailLogsCache.length) {
+      box.innerHTML = `<div class="log-empty-hint" style="color:var(--muted);">Логи появятся здесь в реальном времени после запуска этой сборки.</div>`;
+      return;
+    }
+    const filtered = detailLogsCache.filter(logLineMatchesFilter);
+    if (!filtered.length) {
+      box.innerHTML = `<div class="log-empty-hint" style="color:var(--muted);">По текущему фильтру строк не найдено.</div>`;
+      return;
+    }
+    box.innerHTML = filtered.map(formatLogLine).join('');
+    if (scrollToBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function scrollLogsToBottom() {
+    const box = document.getElementById('liveLogBox');
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+
+  async function clearDetailLogs() {
+    if (!detailInstId) return;
+    await window.pywebview.api.clear_instance_logs(detailInstId);
+    detailLogsCache = [];
+    pendingLogLines = [];
+    updateLogFilterCounts();
+    renderFilteredLogs(false);
+    showToast('Логи очищены');
   }
 
   async function loadDetailLogs() {
@@ -841,12 +1273,21 @@
       }).join('') + `</div>`;
     }
 
-    const body = detailLogsCache.length
-      ? detailLogsCache.map(formatLogLine).join('')
-      : `<div style="color:var(--muted);">Логи появятся здесь в реальном времени после запуска этой сборки.</div>`;
-    area.innerHTML = diagHtml + `<div class="log-box" id="liveLogBox">${body}</div>`;
-    const box = document.getElementById('liveLogBox');
-    box.scrollTop = box.scrollHeight;
+    const toolbarHtml = `
+      <div class="log-toolbar">
+        <div class="lib-filter-pills log-filter-pills">
+          <button type="button" class="${detailLogLevel === 'all' ? 'active' : ''}" data-ll="all" onclick="setDetailLogLevel('all')">Все</button>
+          <button type="button" class="log-pill-warn ${detailLogLevel === 'warn' ? 'active' : ''}" data-ll="warn" onclick="setDetailLogLevel('warn')">WARN<span class="log-pill-count" id="logWarnCount"></span></button>
+          <button type="button" class="log-pill-err ${detailLogLevel === 'error' ? 'active' : ''}" data-ll="error" onclick="setDetailLogLevel('error')">ERROR<span class="log-pill-count" id="logErrCount"></span></button>
+        </div>
+        <input id="logSearchInput" class="input log-search-input" placeholder="Поиск по логу..." value="${esc(detailLogQuery)}" oninput="onLogSearchInput(this.value)" />
+        <button type="button" class="btn btn-ghost" style="padding:6px 11px;font-size:12px;" onclick="scrollLogsToBottom()">Вниз</button>
+        <button type="button" class="btn btn-ghost" style="padding:6px 11px;font-size:12px;" onclick="clearDetailLogs()">Очистить</button>
+      </div>`;
+
+    area.innerHTML = diagHtml + toolbarHtml + `<div class="log-box" id="liveLogBox"></div>`;
+    updateLogFilterCounts();
+    renderFilteredLogs(true);
   }
 
   async function toggleDetailItem(idx) {
@@ -899,6 +1340,12 @@
     }
   }
 
+  function deleteFromDetail() {
+    if (detailInstId && typeof askDeleteInst === 'function') {
+      askDeleteInst(detailInstId);
+    }
+  }
+
   function toggleDetailMoreMenu(e) {
     if (e) e.stopPropagation();
     const menu = document.getElementById('detailMoreMenu');
@@ -934,6 +1381,10 @@
     }
     if (detailTab === 'worlds') {
       window.pywebview.api.open_instance_folder(detailInstId, 'backups');
+      return;
+    }
+    if (detailTab === 'servers') {
+      pingAllDetailServers();
       return;
     }
     if (detailTab === 'screenshots') {

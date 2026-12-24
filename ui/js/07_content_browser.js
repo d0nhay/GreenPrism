@@ -47,6 +47,170 @@
     syncCustomSelect(sel);
   }
 
+  const BROWSE_CATEGORIES = {
+    mod: [
+      ['', 'Все'],
+      ['optimization', 'Оптимизация'],
+      ['technology', 'Технологии'],
+      ['magic', 'Магия'],
+      ['adventure', 'Приключения'],
+      ['worldgen', 'Генерация'],
+      ['decoration', 'Декор'],
+      ['food', 'Еда'],
+      ['equipment', 'Снаряжение'],
+      ['mobs', 'Мобы'],
+      ['storage', 'Хранилище'],
+      ['utility', 'Утилиты'],
+      ['library', 'Библиотеки'],
+    ],
+    resourcepack: [
+      ['', 'Все'],
+      ['vanilla-like', 'Ванильный стиль'],
+      ['realistic', 'Реализм'],
+      ['simplistic', 'Упрощённые'],
+      ['themed', 'Тематические'],
+      ['tweaks', 'Твики'],
+      ['gui', 'Интерфейс'],
+      ['combat', 'PvP'],
+      ['utility', 'Утилиты'],
+    ],
+    shader: [
+      ['', 'Все'],
+      ['vanilla-like', 'Ванильный стиль'],
+      ['semi-realistic', 'Полуреализм'],
+      ['realistic', 'Реализм'],
+      ['cartoon', 'Мультяшные'],
+      ['fantasy', 'Фэнтези'],
+      ['atmosphere', 'Атмосфера'],
+    ],
+    datapack: [
+      ['', 'Все'],
+      ['adventure', 'Приключения'],
+      ['worldgen', 'Генерация'],
+      ['magic', 'Магия'],
+      ['technology', 'Технологии'],
+      ['optimization', 'Оптимизация'],
+      ['utility', 'Утилиты'],
+    ],
+  };
+
+  const CAT_ICONS = {
+    '': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
+    optimization: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+    technology: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg>`,
+    magic: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10.5l-5.2 3.2L16.5 20 12 16.4 7.5 20l1.7-6.3L4 10.5l6.1-1.7L12 3z"/></svg>`,
+    adventure: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
+    worldgen: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`,
+    decoration: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="M12 12C12 7 7 4 3 6c0 4 3 8 9 6z"/><path d="M12 12c0-5 5-8 9-6 0 4-3 8-9 6z"/></svg>`,
+    food: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>`,
+    equipment: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+    mobs: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9.5" cy="10" r="1" fill="currentColor"/><circle cx="14.5" cy="10" r="1" fill="currentColor"/><path d="M9 16c1.5-1.5 4.5-1.5 6 0"/></svg>`,
+    storage: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>`,
+    utility: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
+    library: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
+    'vanilla-like': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><polyline points="3 7 12 12 21 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>`,
+    realistic: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+    'semi-realistic': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+    simplistic: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>`,
+    themed: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M4 20V8l8-5 8 5v12"/></svg>`,
+    tweaks: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
+    gui: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+    combat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>`,
+    cartoon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>`,
+    fantasy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 12l10 10 10-10L12 2z"/></svg>`,
+    atmosphere: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+  };
+
+  let browseCategory = '';
+  let browseEnv = 'all';
+
+  function toggleCategoryPopover(e) {
+    if (e) e.stopPropagation();
+    const pop = document.getElementById('catPopover');
+    const btn = document.getElementById('catPopoverBtn');
+    if (!pop || !btn) return;
+    const willOpen = !pop.classList.contains('open');
+    if (willOpen) {
+      if (typeof closeCustomDropdown === 'function') closeCustomDropdown();
+      closeBrowseSuggest('mods');
+    }
+    pop.classList.toggle('open', willOpen);
+    btn.classList.toggle('open', willOpen);
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  }
+
+  function closeCategoryPopover() {
+    const pop = document.getElementById('catPopover');
+    const btn = document.getElementById('catPopoverBtn');
+    if (pop) pop.classList.remove('open');
+    if (btn) {
+      btn.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function renderBrowseFilterChips() {
+    const chipsBox = document.getElementById('browseCatChips');
+    const valEl = document.getElementById('catTriggerVal');
+    const btnEl = document.getElementById('catPopoverBtn');
+    const clrEl = document.getElementById('catPopoverClear');
+    const envBox = document.getElementById('browseEnvPills');
+    const envSep = document.getElementById('browseEnvSep');
+    const resetBtn = document.getElementById('browseResetBtn');
+
+    const list = BROWSE_CATEGORIES[browseContentType] || BROWSE_CATEGORIES.mod;
+    if (!list.some(([k]) => k === browseCategory)) browseCategory = '';
+    const activePair = list.find(([k]) => k === browseCategory) || list[0];
+
+    if (valEl) valEl.textContent = activePair ? activePair[1] : 'Все';
+    if (btnEl) btnEl.classList.toggle('is-active', browseCategory !== '');
+    if (clrEl) clrEl.style.display = browseCategory !== '' ? 'inline-flex' : 'none';
+
+    const checkSvg = `<svg class="cat-pop-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+    if (chipsBox) {
+      chipsBox.innerHTML = list.map(([key, label]) => {
+        const isAct = browseCategory === key;
+        const ico = CAT_ICONS[key] || CAT_ICONS[''];
+        return `<button type="button" class="cat-pop-item ${isAct ? 'active' : ''}" role="menuitem" onclick="setBrowseCategory('${esc(key)}')"><span class="cat-pop-ico">${ico}</span><span class="cat-pop-label">${esc(label)}</span>${isAct ? checkSvg : ''}</button>`;
+      }).join('');
+    }
+
+    const showEnv = browseContentType === 'mod' && currentPlatform === 'Modrinth';
+    if (envBox) {
+      envBox.style.display = showEnv ? 'inline-flex' : 'none';
+      envBox.querySelectorAll('button[data-env]').forEach(b => {
+        b.classList.toggle('active', b.dataset.env === browseEnv);
+      });
+    }
+    if (envSep) envSep.style.display = showEnv ? 'inline-block' : 'none';
+
+    if (resetBtn) {
+      const hasAny = browseCategory !== '' || (showEnv && browseEnv !== 'all');
+      resetBtn.style.display = hasAny ? 'inline-flex' : 'none';
+    }
+  }
+
+  function setBrowseCategory(cat) {
+    browseCategory = (browseCategory === cat && cat !== '') ? '' : cat;
+    closeCategoryPopover();
+    renderBrowseFilterChips();
+    runSearch(true);
+  }
+
+  function setBrowseEnv(env) {
+    browseEnv = env || 'all';
+    renderBrowseFilterChips();
+    runSearch(true);
+  }
+
+  function resetBrowseFilters() {
+    browseCategory = '';
+    browseEnv = 'all';
+    closeCategoryPopover();
+    renderBrowseFilterChips();
+    runSearch(true);
+  }
+
   function setPlatform(plat) {
     currentPlatform = plat;
     const isCF = plat === 'CurseForge';
@@ -54,6 +218,7 @@
     document.getElementById('platCF').className = isCF ? 'active-cf' : '';
     document.getElementById('searchBtn').className = 'btn ' + (isCF ? 'btn-cf' : 'btn-primary');
     setAmbient(isCF ? '#f16436' : null);
+    renderBrowseFilterChips();
     updateTitlebarBreadcrumb();
     runSearch(true);
   }
@@ -542,6 +707,7 @@
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#modsSearchWrap')) closeBrowseSuggest('mods');
     if (!e.target.closest('#mpSearchWrap')) closeBrowseSuggest('modpacks');
+    if (!e.target.closest('#catPopoverWrap')) closeCategoryPopover();
   });
 
   async function runSearch(reset = true, opts = {}) {
@@ -586,7 +752,7 @@
     const sort = document.getElementById('sortSelect').value;
     let res = null;
     try {
-      res = await window.pywebview.api.search_content(browseContentType, currentPlatform, query, instId, searchOffset, sort);
+      res = await window.pywebview.api.search_content(browseContentType, currentPlatform, query, instId, searchOffset, sort, browseCategory, browseEnv);
     } catch (e) {
       if (mySession !== searchSession) return;
       if (reset) box.innerHTML = `<div class="empty-box" style="color:var(--danger);">${esc(e)}</div>`;

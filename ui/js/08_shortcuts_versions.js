@@ -222,6 +222,11 @@
       closeCustomDropdown();
       return;
     }
+    const catPop = document.getElementById('catPopover');
+    if (catPop && catPop.classList.contains('open') && typeof closeCategoryPopover === 'function') {
+      closeCategoryPopover();
+      return;
+    }
     const order = [
       ['rescueModal', closeRescueModal],
       ['bgCropModal', closeBgCropModal],

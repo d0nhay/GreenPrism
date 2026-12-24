@@ -8,6 +8,7 @@ mod mc_install;
 mod mc_launch;
 mod mc_versions;
 mod modpacks;
+mod servers;
 mod state;
 mod utils;
 mod window_ops;
@@ -158,6 +159,7 @@ async fn api_dispatch(
             &arg_str(&args, 3),
             &arg_str(&args, 4),
             &arg_str(&args, 5),
+            &arg_str(&args, 6),
         ),
         "update_instance_appearance" => instances::update_instance_appearance(
             &st,
@@ -315,6 +317,8 @@ async fn api_dispatch(
                 &arg_str(&args, 3),
                 arg_i64(&args, 4, 0).max(0) as usize,
                 &sort,
+                &arg_str(&args, 6),
+                &arg_str(&args, 7),
             )
             .await
         }
@@ -348,26 +352,55 @@ async fn api_dispatch(
 
         // Modpacks & Archives
         "search_modpacks" => {
-            let sort = if args.len() >= 4 {
-                arg_str(&args, 3)
+            if args.len() >= 5 {
+                let sort = arg_str(&args, 4);
+                modpacks::search_modpacks(
+                    &st,
+                    &arg_str(&args, 0),
+                    &arg_str(&args, 1),
+                    &arg_str(&args, 2),
+                    arg_i64(&args, 3, 0).max(0) as usize,
+                    if sort.is_empty() { "downloads" } else { &sort },
+                )
+                .await
             } else {
-                "downloads".to_string()
-            };
-            modpacks::search_modpacks(
-                &st,
-                &arg_str(&args, 0),
-                &arg_str(&args, 1),
-                arg_i64(&args, 2, 0).max(0) as usize,
-                &sort,
-            )
-            .await
+                let sort = if args.len() >= 4 {
+                    arg_str(&args, 3)
+                } else {
+                    "downloads".to_string()
+                };
+                modpacks::search_modpacks(
+                    &st,
+                    "Modrinth",
+                    &arg_str(&args, 0),
+                    &arg_str(&args, 1),
+                    arg_i64(&args, 2, 0).max(0) as usize,
+                    &sort,
+                )
+                .await
+            }
         }
         "get_modpack_details" => {
             let pack = arg_val(&args, 0);
             modpacks::get_modpack_details(&st, &pack).await
         }
         "get_modpack_version_contents" => {
-            modpacks::get_modpack_version_contents(&st, &arg_str(&args, 0), &arg_str(&args, 1))
+            let src = if args.len() >= 3 && !arg_str(&args, 2).is_empty() {
+                arg_str(&args, 2)
+            } else {
+                "Modrinth".to_string()
+            };
+            modpacks::get_modpack_version_contents(
+                &st,
+                &arg_str(&args, 0),
+                &arg_str(&args, 1),
+                &src,
+            )
+            .await
+        }
+        "check_modpack_update" => modpacks::check_modpack_update(&st, &arg_str(&args, 0)).await,
+        "update_installed_modpack" => {
+            modpacks::update_installed_modpack(&st, &arg_str(&args, 0), arg_opt_str(&args, 1).as_deref())
                 .await
         }
         "install_modpack" => {
@@ -400,6 +433,25 @@ async fn api_dispatch(
         "delete_world" => {
             worlds_shots::delete_world(&st, &arg_str(&args, 0), &arg_str(&args, 1))
         }
+        "get_world_backups" => worlds_shots::get_world_backups(&st, &arg_str(&args, 0)),
+        "restore_world_backup" => {
+            worlds_shots::restore_world_backup(&st, &arg_str(&args, 0), &arg_str(&args, 1)).await
+        }
+        "delete_world_backup" => {
+            worlds_shots::delete_world_backup(&st, &arg_str(&args, 0), &arg_str(&args, 1))
+        }
+        "get_instance_servers" => servers::get_instance_servers(&st, &arg_str(&args, 0)),
+        "add_instance_server" => servers::add_instance_server(
+            &st,
+            &arg_str(&args, 0),
+            &arg_str(&args, 1),
+            &arg_str(&args, 2),
+        ),
+        "delete_instance_server" => servers::delete_instance_server(
+            &st,
+            &arg_str(&args, 0),
+            arg_i64(&args, 1, -1).max(0) as usize,
+        ),
         "get_instance_screenshots" => worlds_shots::get_instance_screenshots(
             &st,
             &arg_str(&args, 0),
@@ -416,9 +468,13 @@ async fn api_dispatch(
         "ping_mc_server" => worlds_shots::ping_mc_server(&arg_str(&args, 0)).await,
 
         // Launch & Crash Rescue
-        "launch_instance" => {
-            mc_launch::launch_instance(st.clone(), arg_str(&args, 0), arg_bool(&args, 1, false))
-        }
+        "launch_instance" => mc_launch::launch_instance(
+            st.clone(),
+            arg_str(&args, 0),
+            arg_bool(&args, 1, false),
+            arg_opt_str(&args, 2).filter(|s| !s.trim().is_empty()),
+            arg_opt_str(&args, 3).filter(|s| !s.trim().is_empty()),
+        ),
         "stop_game" => mc_launch::stop_game(&st),
         "get_last_crash_report" => crash_rescue::get_last_crash_report(&st),
         "rescue_increase_ram_and_relaunch" => crash_rescue::rescue_increase_ram_and_relaunch(

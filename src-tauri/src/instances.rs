@@ -518,6 +518,7 @@ pub fn sanitize_id_part(s: &str) -> String {
     re.replace_all(s, "_").to_string()
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn create_instance(
     state: &AppState,
     name: &str,
@@ -526,6 +527,7 @@ pub fn create_instance(
     icon: &str,
     color: &str,
     custom_icon_path: &str,
+    copy_settings_from: &str,
 ) -> Value {
     let clean_name = if name.trim().is_empty() {
         format!("{} {}", loader, version)
@@ -542,6 +544,17 @@ pub fn create_instance(
     let inst_dir = state.instances_dir.join(&inst_id);
     for sub in ["mods", "resourcepacks", "shaderpacks", "datapacks"] {
         let _ = fs::create_dir_all(inst_dir.join(sub));
+    }
+    let copy_from_id = copy_settings_from.trim();
+    if !copy_from_id.is_empty() && state.find_instance(copy_from_id).is_some() {
+        if let Ok(src_dir) = safe_join(&state.instances_dir, copy_from_id, false) {
+            for fname in ["options.txt", "servers.dat", "optionsof.txt", "optionsshaders.txt"] {
+                let src_file = src_dir.join(fname);
+                if src_file.is_file() {
+                    let _ = fs::copy(&src_file, inst_dir.join(fname));
+                }
+            }
+        }
     }
     let mut custom_icon_file = String::new();
     if !custom_icon_path.trim().is_empty() {

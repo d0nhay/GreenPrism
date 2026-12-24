@@ -1,6 +1,6 @@
 [package]
 name = "greenprism"
-version = "1.2.1"
+version = "1.3.0"
 edition = "2021"
 description = "GreenPrism Minecraft Launcher (Rust + Tauri v2)"
 
@@ -24,6 +24,7 @@ tokio = { version = "1", features = ["full"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "rustls-tls-webpki-roots", "system-proxy", "http2", "json", "stream"] }
 futures-util = "0.3"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = "1"
 sha1 = "0.10"
 sha2 = "0.10"
 hex = "0.4"

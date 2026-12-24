@@ -1,4 +1,22 @@
-  // ---------------- Модпаки (.mrpack) ----------------
+  // ---------------- Модпаки (Modrinth + CurseForge) ----------------
+  let mpPlatform = 'Modrinth';
+
+  function setMpPlatform(plat) {
+    mpPlatform = plat === 'CurseForge' ? 'CurseForge' : 'Modrinth';
+    const isCF = mpPlatform === 'CurseForge';
+    const mrBtn = document.getElementById('mpPlatMR');
+    const cfBtn = document.getElementById('mpPlatCF');
+    const sBtn = document.getElementById('mpSearchBtn');
+    const metaLbl = document.getElementById('mpMetaPlatformLabel');
+    if (mrBtn) mrBtn.className = isCF ? '' : 'active-mr';
+    if (cfBtn) cfBtn.className = isCF ? 'active-cf' : '';
+    if (sBtn) sBtn.className = 'btn ' + (isCF ? 'btn-cf' : 'btn-primary');
+    if (metaLbl) metaLbl.textContent = isCF ? 'CurseForge (.zip)' : 'Modrinth (.mrpack)';
+    setAmbient(isCF ? '#f16436' : null);
+    if (typeof updateTitlebarBreadcrumb === 'function') updateTitlebarBreadcrumb();
+    runModpackSearch(true);
+  }
+
   function setMpLoader(val) {
     mpLoaderFilter = val;
     document.getElementById('mpLoadAll').className = val === 'all' ? 'active-mr' : '';
@@ -12,6 +30,7 @@
   }
 
   function modpackCardHtml(p, idx, animIdx) {
+    const isCF = p.source === 'CurseForge';
     const tags = (p.loaders || []).map(l => `<span class="tag">${LOADER_ICONS[l] || ''} ${esc(l)}</span>`).join('');
     return `
       <div class="mod-card" style="animation-delay:${Math.min(animIdx * 24, 220)}ms;">
@@ -32,11 +51,10 @@
           <div class="mod-desc">${esc(p.description)}</div>
         </div>
         <div class="mod-action">
-          <button class="btn btn-ghost" style="padding:8px 11px;font-size:12px;" onclick="openModpackModal(${idx})">Подробнее</button>
-          <button class="btn btn-ghost btn-icon" title="Открыть на Modrinth" onclick="window.pywebview.api.open_url('${esc(p.web_url)}')">
+          <button class="btn btn-ghost btn-icon" title="Открыть на ${isCF ? 'CurseForge' : 'Modrinth'}" onclick="window.pywebview.api.open_url('${esc(p.web_url)}')">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           </button>
-          <button class="btn btn-primary btn-install" style="width:136px;" id="mpBtn-${idx}" onclick="installModpackIdx(${idx})">Установить</button>
+          <button class="btn ${isCF ? 'btn-cf' : 'btn-primary'} btn-install" style="width:136px;" id="mpBtn-${idx}" onclick="installModpackIdx(${idx})">Установить</button>
         </div>
       </div>
     `;
@@ -158,8 +176,17 @@
     document.getElementById('mpGalTabBtn').textContent = 'Галерея';
     document.getElementById('mpModalBodyScroll').innerHTML = '<div class="skeleton" style="height:140px;margin-bottom:12px;"></div><div class="skeleton" style="height:90px;"></div>';
 
+    const isCF = pack.source === 'CurseForge';
+    const srcPill = document.getElementById('mpModalSourcePill');
+    if (srcPill) {
+      srcPill.style.background = isCF ? 'rgba(241,100,54,0.16)' : 'var(--accent-dim)';
+      srcPill.style.color = isCF ? 'var(--orange)' : 'var(--accent)';
+      srcPill.innerHTML = `<img class="loader-ico" src="icons/${isCF ? 'curseforge' : 'modrinth'}.png" alt="" />${isCF ? 'CurseForge Modpack' : 'Modrinth Modpack'}`;
+    }
+
     const ibtn = document.getElementById('mpModalInstallBtn');
     ibtn.disabled = false;
+    ibtn.className = 'btn ' + (isCF ? 'btn-cf' : 'btn-primary');
     ibtn.textContent = 'Установить сборку';
 
     document.querySelectorAll('#mpModalTabs .proj-tab').forEach(t => t.classList.toggle('active', t.dataset.mptab === 'desc'));
@@ -195,7 +222,8 @@
 
     const linkBtns = [];
     const lk = res.links || {};
-    if (lk.web) linkBtns.push(`<button onclick="window.pywebview.api.open_url('${esc(lk.web)}')">Modrinth</button>`);
+    const isCfRes = res.source === 'CurseForge' || isCF;
+    if (lk.web) linkBtns.push(`<button onclick="window.pywebview.api.open_url('${esc(lk.web)}')">${isCfRes ? 'CurseForge' : 'Modrinth'}</button>`);
     if (lk.source) linkBtns.push(`<button onclick="window.pywebview.api.open_url('${esc(lk.source)}')">GitHub</button>`);
     if (lk.wiki) linkBtns.push(`<button onclick="window.pywebview.api.open_url('${esc(lk.wiki)}')">Wiki</button>`);
     if (lk.discord) linkBtns.push(`<button onclick="window.pywebview.api.open_url('${esc(lk.discord)}')">Discord</button>`);
@@ -260,7 +288,10 @@
           </div>
         `).join('') + `</div>`;
       }
-      box.innerHTML = galPreview + `<div class="md-body">${renderMarkdownSafe(d.body)}</div>`;
+      const bodyHtml = d.body_format === 'html' && typeof sanitizeProjectHtml === 'function'
+        ? sanitizeProjectHtml(d.body)
+        : renderMarkdownSafe(d.body);
+      box.innerHTML = galPreview + `<div class="md-body">${bodyHtml}</div>`;
     } else if (mpModalTab === 'mods') {
       await loadAndRenderMpContents();
     } else if (mpModalTab === 'versions') {
@@ -322,26 +353,28 @@
     }
     mpSelectedVerId = ver.id;
 
-    if (!mpContentsCache[ver.id]) {
+    const verSrc = ver.source || (mpModalItem && mpModalItem.source) || 'Modrinth';
+    const cacheKey = `${verSrc}:${ver.id}`;
+    if (!mpContentsCache[cacheKey]) {
       box.innerHTML = `
         <div class="empty-box" style="padding:26px;">
           <div style="font-weight:750;color:var(--text);margin-bottom:6px;">Читаю состав модпака (${esc(ver.name)})...</div>
-          <div style="font-size:12.5px;color:var(--muted);">Загружаю манифест .mrpack и названия модов с Modrinth</div>
+          <div style="font-size:12.5px;color:var(--muted);">Загружаю манифест и названия модов с ${verSrc === 'CurseForge' ? 'CurseForge' : 'Modrinth'}</div>
         </div>
         <div class="skeleton" style="height:60px;margin-top:10px;"></div>
         <div class="skeleton" style="height:60px;margin-top:8px;"></div>
         <div class="skeleton" style="height:60px;margin-top:8px;"></div>
       `;
-      const res = await window.pywebview.api.get_modpack_version_contents(ver.file_url, ver.id);
+      const res = await window.pywebview.api.get_modpack_version_contents(ver.file_url, ver.id, verSrc);
       if (!mpModalItem || mpModalTab !== 'mods' || mpSelectedVerId !== ver.id) return;
       if (!res || !res.ok) {
         box.innerHTML = `<div class="empty-box" style="color:var(--danger);">${esc((res && res.error) || 'Не удалось загрузить состав')}</div>`;
         return;
       }
-      mpContentsCache[ver.id] = res;
+      mpContentsCache[cacheKey] = res;
     }
 
-    const data = mpContentsCache[ver.id];
+    const data = mpContentsCache[cacheKey];
     const c = data.counts || {};
     document.getElementById('mpModsTabBtn').textContent = `Моды и контент (${c.total || 0})`;
 
@@ -374,7 +407,8 @@
 
   function renderMpContentsList() {
     const area = document.getElementById('mpContentsListArea');
-    const data = mpContentsCache[mpSelectedVerId];
+    const verSrc = (mpModalItem && mpModalItem.source) || 'Modrinth';
+    const data = mpContentsCache[`${verSrc}:${mpSelectedVerId}`] || mpContentsCache[mpSelectedVerId];
     if (!area || !data) return;
 
     const pills = document.getElementById('mpContentFilterPills');
@@ -438,6 +472,9 @@
       closeModpackModal();
       if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Установить сборку'; }
       showToast(`Модпак «${res.name}» установлен!`);
+      if (res.skipped_mods && res.skipped_mods.length && typeof window.onCurseForgeSkippedMods === 'function') {
+        window.onCurseForgeSkippedMods(res.inst_id, res.name, res.skipped_mods);
+      }
       switchView('library');
     } else {
       if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Установить'; }
@@ -486,7 +523,7 @@
     const sort = document.getElementById('mpSortSelect').value;
     let res = null;
     try {
-      res = await window.pywebview.api.search_modpacks(q, mpLoaderFilter, mpOffset, sort);
+      res = await window.pywebview.api.search_modpacks(mpPlatform, q, mpLoaderFilter, mpOffset, sort);
     } catch (e) {
       if (mySession !== mpSession) return;
       if (reset) box.innerHTML = `<div class="empty-box" style="color:var(--danger);">${esc(e)}</div>`;
@@ -505,7 +542,16 @@
       const errMsg = (res && res.error) || 'Ошибка загрузки';
       if (reset) {
         mpItems = [];
-        box.innerHTML = `<div class="empty-box" style="color:var(--danger);">${esc(errMsg)}</div>`;
+        if (res && res.need_key) {
+          box.innerHTML = `
+            <div class="empty-box" style="border-color:var(--orange);text-align:left;">
+              <h3 style="color:var(--text);margin-bottom:8px;">Нужен бесплатный API-ключ CurseForge</h3>
+              <p style="margin-bottom:14px;font-size:13.5px;">Получите API-ключ на <b>console.curseforge.com</b> и укажите его в настройках.</p>
+              <button class="btn btn-cf" onclick="switchView('settings')">Открыть настройки</button>
+            </div>`;
+        } else {
+          box.innerHTML = `<div class="empty-box" style="color:var(--danger);">${esc(errMsg)}</div>`;
+        }
       } else {
         showToast(errMsg, 'error');
       }
@@ -560,6 +606,9 @@
       btn.style.color = 'var(--accent)';
       btn.textContent = '✓ Установлено';
       showToast(`Модпак «${res.name}» готов в Библиотеке!`);
+      if (res.skipped_mods && res.skipped_mods.length && typeof window.onCurseForgeSkippedMods === 'function') {
+        window.onCurseForgeSkippedMods(res.inst_id, res.name, res.skipped_mods);
+      }
     } else {
       btn.disabled = false;
       btn.textContent = 'Повторить';
@@ -580,8 +629,15 @@
     }
   }
 
-  async function launchInst(id, forceVerify = false) {
-    const res = await window.pywebview.api.launch_instance(id, forceVerify);
+  async function launchInst(id, forceVerify = false, quickPlayWorld = null, quickPlayServer = null) {
+    let res;
+    if (quickPlayServer) {
+      res = await window.pywebview.api.launch_instance(id, forceVerify, '', quickPlayServer);
+    } else if (quickPlayWorld) {
+      res = await window.pywebview.api.launch_instance(id, forceVerify, quickPlayWorld);
+    } else {
+      res = await window.pywebview.api.launch_instance(id, forceVerify);
+    }
     if (!res.ok) showToast(res.error, 'warn');
   }
 

@@ -16,8 +16,9 @@ use crate::mc_install;
 use crate::mc_versions;
 use crate::state::AppState;
 use crate::utils::{
-    build_java_proxy_args, clean_java_cmd, format_mc_uuid, lib_rules_allow_current_os,
-    maven_coord_to_relpath, offline_uuid, supports_quick_play, CREATE_NO_WINDOW,
+    build_java_proxy_args, clean_java_cmd, format_mc_uuid, is_safe_single_name,
+    lib_rules_allow_current_os, maven_coord_to_relpath, offline_uuid, supports_quick_play,
+    CREATE_NO_WINDOW,
 };
 
 fn load_merged_version_json(mc_dir: &Path, vid: &str) -> Result<(Value, String), String> {
@@ -258,7 +259,13 @@ fn build_classpath(mc_dir: &Path, merged: &Value, root_mc: &str) -> String {
     entries.join(sep)
 }
 
-pub fn launch_instance(state: Arc<AppState>, inst_id: String, force_verify: bool) -> Value {
+pub fn launch_instance(
+    state: Arc<AppState>,
+    inst_id: String,
+    force_verify: bool,
+    quick_play_world: Option<String>,
+    quick_play_server: Option<String>,
+) -> Value {
     if !state.has_msa_account() || state.get_active_account().is_none() {
         return json!({
             "ok": false,
@@ -271,6 +278,37 @@ pub fn launch_instance(state: Arc<AppState>, inst_id: String, force_verify: bool
     let Some(inst) = state.find_instance(&inst_id) else {
         return json!({ "ok": false, "error": "Сборка не найдена" });
     };
+    let name = inst
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("Сборка");
+    let loader = inst
+        .get("loader")
+        .and_then(|v| v.as_str())
+        .unwrap_or("Vanilla");
+    let version = inst
+        .get("version")
+        .and_then(|v| v.as_str())
+        .unwrap_or("1.20.1");
+
+    let qp_world = quick_play_world
+        .map(|w| w.trim().to_string())
+        .filter(|w| !w.is_empty());
+    let qp_server = quick_play_server
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    if let Some(ref w) = qp_world {
+        if !is_safe_single_name(w) {
+            return json!({ "ok": false, "error": "Некорректное имя папки мира" });
+        }
+        if !state.instances_dir.join(&inst_id).join("saves").join(w).is_dir() {
+            return json!({ "ok": false, "error": "Папка выбранного мира не найдена" });
+        }
+        if !supports_quick_play(version) {
+            return json!({ "ok": false, "error": "Быстрый вход в мир поддерживается начиная с Minecraft 1.20" });
+        }
+    }
+
     if state
         .is_busy
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
@@ -284,30 +322,28 @@ pub fn launch_instance(state: Arc<AppState>, inst_id: String, force_verify: bool
     *state.last_crash_full_log.write().unwrap() = String::new();
     *state.running_inst_id.write().unwrap() = Some(inst_id.clone());
 
-    let name = inst
-        .get("name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("Сборка");
-    let loader = inst
-        .get("loader")
-        .and_then(|v| v.as_str())
-        .unwrap_or("Vanilla");
-    let version = inst
-        .get("version")
-        .and_then(|v| v.as_str())
-        .unwrap_or("1.20.1");
-    state.logs.write().unwrap().insert(
-        inst_id.clone(),
-        vec![format!(
+    let start_line = if let Some(ref w) = qp_world {
+        format!(
+            "[GreenPrism] Запуск сборки «{}» ({} {}) в мир «{}»...",
+            name, loader, version, w
+        )
+    } else if let Some(ref s) = qp_server {
+        format!(
+            "[GreenPrism] Запуск сборки «{}» ({} {}) на сервер {}...",
+            name, loader, version, s
+        )
+    } else {
+        format!(
             "[GreenPrism] Запуск сборки «{}» ({} {})...",
             name, loader, version
-        )],
-    );
+        )
+    };
+    state.logs.write().unwrap().insert(inst_id.clone(), vec![start_line]);
     state.emit_event("state", json!(null));
 
     let st = state.clone();
     tokio::spawn(async move {
-        launch_worker(st, inst, force_verify).await;
+        launch_worker(st, inst, force_verify, qp_world, qp_server).await;
     });
 
     json!({ "ok": true })
@@ -337,7 +373,13 @@ pub fn stop_game(state: &AppState) -> Value {
     json!(false)
 }
 
-async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool) {
+async fn launch_worker(
+    state: Arc<AppState>,
+    mut inst: Value,
+    force_verify: bool,
+    quick_play_world: Option<String>,
+    quick_play_server: Option<String>,
+) {
     let inst_id = inst
         .get("id")
         .and_then(|v| v.as_str())
@@ -576,18 +618,28 @@ async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool
         let win_w = inst.get("win_width").and_then(|v| v.as_i64()).unwrap_or(0);
         let win_h = inst.get("win_height").and_then(|v| v.as_i64()).unwrap_or(0);
         let has_res = win_w >= 320 && win_h >= 240;
-        let srv = inst
-            .get("server_address")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .trim()
-            .to_string();
-        let use_qp = !srv.is_empty() && supports_quick_play(&version);
+        let qp_world = quick_play_world
+            .filter(|w| !w.is_empty() && supports_quick_play(&version));
+        let explicit_srv = quick_play_server.filter(|s| !s.is_empty());
+        let srv = if qp_world.is_none() {
+            explicit_srv.clone().unwrap_or_else(|| {
+                inst.get("server_address")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .to_string()
+            })
+        } else {
+            String::new()
+        };
+        let use_qp_sp = qp_world.is_some();
+        let use_qp_mp = !use_qp_sp && !srv.is_empty() && supports_quick_play(&version);
 
         let mut features: HashMap<&str, bool> = HashMap::new();
         features.insert("has_custom_resolution", has_res);
-        features.insert("has_quick_plays_support", use_qp);
-        features.insert("is_quick_play_multiplayer", use_qp);
+        features.insert("has_quick_plays_support", use_qp_sp || use_qp_mp);
+        features.insert("is_quick_play_singleplayer", use_qp_sp);
+        features.insert("is_quick_play_multiplayer", use_qp_mp);
         features.insert("is_demo_user", false);
 
         let mut vars: HashMap<String, String> = HashMap::new();
@@ -627,7 +679,9 @@ async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool
             vars.insert("resolution_width".to_string(), win_w.to_string());
             vars.insert("resolution_height".to_string(), win_h.to_string());
         }
-        if use_qp {
+        if let Some(ref w) = qp_world {
+            vars.insert("quickPlaySingleplayer".to_string(), w.clone());
+        } else if use_qp_mp {
             vars.insert("quickPlayMultiplayer".to_string(), srv.clone());
         }
 
@@ -687,7 +741,13 @@ async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool
             game_args.push("--height".to_string());
             game_args.push(win_h.to_string());
         }
-        if !srv.is_empty() && !use_qp && !game_args.iter().any(|a| a == "--server") {
+        if let Some(ref w) = qp_world {
+            if !game_args.iter().any(|a| a == "--quickPlaySingleplayer") {
+                game_args.push("--quickPlaySingleplayer".to_string());
+                game_args.push(w.clone());
+            }
+            state.push_log(&inst_id, format!("[GreenPrism] Quick Play в мир: {}", w));
+        } else if !srv.is_empty() && !use_qp_mp && !game_args.iter().any(|a| a == "--server") {
             if let Some((h, p)) = srv.rsplit_once(':') {
                 game_args.push("--server".to_string());
                 game_args.push(h.trim().to_string());
@@ -697,9 +757,12 @@ async fn launch_worker(state: Arc<AppState>, mut inst: Value, force_verify: bool
                 game_args.push("--server".to_string());
                 game_args.push(srv.clone());
             }
-        } else if use_qp && !game_args.iter().any(|a| a == "--quickPlayMultiplayer") {
+        } else if use_qp_mp && !game_args.iter().any(|a| a == "--quickPlayMultiplayer") {
             game_args.push("--quickPlayMultiplayer".to_string());
             game_args.push(srv.clone());
+        }
+        if use_qp_mp && explicit_srv.is_some() {
+            state.push_log(&inst_id, format!("[GreenPrism] Quick Play на сервер: {}", srv));
         }
 
         state.push_log(

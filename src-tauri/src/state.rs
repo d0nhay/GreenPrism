@@ -15,7 +15,7 @@ mod embedded_cf {
     include!(concat!(env!("OUT_DIR"), "/embedded_cf.rs"));
 }
 
-pub const USER_AGENT: &str = "GreenPrismLauncher/1.2.1 (rust-tauri)";
+pub const USER_AGENT: &str = "GreenPrismLauncher/1.3.0 (rust-tauri)";
 pub const VERSIONS_CACHE_TTL: f64 = 6.0 * 3600.0;
 
 pub fn content_folder(content_type: &str) -> &'static str {
@@ -80,6 +80,7 @@ pub struct AppState {
     pub mrpack_contents_cache: RwLock<HashMap<String, Value>>,
     pub neoforge_builds: RwLock<Vec<String>>,
     pub forge_builds: RwLock<Vec<String>>,
+    pub cf_categories_cache: RwLock<HashMap<u32, Vec<(String, String, u32)>>>,
     pub installed_cache: RwLock<(Option<String>, Vec<String>)>,
     pub custom_bg_cache: RwLock<Option<(String, u128, u64, String)>>,
     pub last_crash_report: RwLock<Option<Value>>,
@@ -165,6 +166,7 @@ impl AppState {
             mrpack_contents_cache: RwLock::new(HashMap::new()),
             neoforge_builds: RwLock::new(Vec::new()),
             forge_builds: RwLock::new(Vec::new()),
+            cf_categories_cache: RwLock::new(HashMap::new()),
             installed_cache: RwLock::new((None, Vec::new())),
             custom_bg_cache: RwLock::new(None),
             last_crash_report: RwLock::new(None),
@@ -468,12 +470,17 @@ impl AppState {
                 let is_running = running_id.as_deref() == Some(iid.as_str());
                 let cover_uri = self.get_cover_data_uri(&item);
                 let icon_uri = self.get_icon_data_uri(&item);
+                let inst_dir = self.instances_dir.join(&iid);
+                let has_settings_files = ["options.txt", "servers.dat", "optionsof.txt", "optionsshaders.txt"]
+                    .iter()
+                    .any(|f| inst_dir.join(f).is_file());
                 if let Some(obj) = item.as_object_mut() {
                     obj.insert("mods_count".to_string(), json!(mods_count));
                     obj.insert("is_installed".to_string(), json!(is_installed));
                     obj.insert("is_running".to_string(), json!(is_running));
                     obj.insert("cover_uri".to_string(), json!(cover_uri));
                     obj.insert("icon_uri".to_string(), json!(icon_uri));
+                    obj.insert("has_settings_files".to_string(), json!(has_settings_files));
                 }
                 instances_out.push(item);
             }

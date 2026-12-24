@@ -513,7 +513,7 @@ pub fn rescue_increase_ram_and_relaunch(
         }
     }
     state.save_config();
-    let mut res = mc_launch::launch_instance(state.clone(), inst_id.to_string(), false);
+    let mut res = mc_launch::launch_instance(state.clone(), inst_id.to_string(), false, None, None);
     if let Some(obj) = res.as_object_mut() {
         obj.insert("ram_mb".to_string(), json!(mb));
         obj.insert("state".to_string(), state.get_state_json());

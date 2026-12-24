@@ -709,6 +709,122 @@ fn is_legacy_version(v: &str) -> bool {
         || v.starts_with("inf-")
 }
 
+async fn resolve_cf_category_id(
+    state: &AppState,
+    cf_key: &str,
+    class_id: u32,
+    canonical: &str,
+) -> Option<u32> {
+    let candidates: &[&str] = match canonical {
+        "optimization" => &["performance", "fps", "optimization"],
+        "technology" => &["technology", "tech"],
+        "magic" => &["magic"],
+        "adventure" => &["adventure-rpg", "adventure-and-rpg", "adventure"],
+        "worldgen" => &["world-gen", "world-biomes", "world-structures", "worldgen"],
+        "decoration" => &["cosmetic", "mc-cosmetic", "decorations", "decoration"],
+        "food" => &["mc-food", "food"],
+        "equipment" => &["armor-weapons-tools", "weapons", "armor"],
+        "mobs" => &["world-mobs", "mobs"],
+        "storage" => &["storage"],
+        "utility" => &[
+            "utility-qol",
+            "server-utility",
+            "map-information",
+            "utility",
+            "miscellaneous",
+        ],
+        "library" => &["library-api", "api", "library"],
+        "realistic" => &["photo-realistic", "realistic"],
+        "simplistic" => &["traditional", "simplistic", "vanilla-plus"],
+        "themed" => &["medieval", "fantasy", "modern", "steampunk", "themed"],
+        "tweaks" => &["tweaks", "vanilla-plus"],
+        "vanilla-like" => &["vanilla-plus", "traditional", "vanilla"],
+        "cartoon" => &["cartoon", "animated"],
+        "fantasy" => &["fantasy", "stylized"],
+        "semi-realistic" => &["semi-realistic", "realistic"],
+        "atmosphere" => &["atmosphere", "fantasy", "realistic"],
+        "gui" => &["gui", "ui"],
+        "combat" => &["combat", "pvp"],
+        other => {
+            let _ = other;
+            return None;
+        }
+    };
+
+    let cats = {
+        let hit = state
+            .cf_categories_cache
+            .read()
+            .unwrap()
+            .get(&class_id)
+            .cloned();
+        if let Some(c) = hit {
+            c
+        } else {
+            let resp = state
+                .http
+                .get("https://api.curseforge.com/v1/categories")
+                .header("x-api-key", cf_key)
+                .header("Accept", "application/json")
+                .timeout(Duration::from_secs(10))
+                .query(&[
+                    ("gameId", "432".to_string()),
+                    ("classId", class_id.to_string()),
+                ])
+                .send()
+                .await
+                .ok()?;
+            if !resp.status().is_success() {
+                return None;
+            }
+            let payload: Value = resp.json().await.ok()?;
+            let mut parsed = Vec::new();
+            if let Some(arr) = payload.get("data").and_then(|v| v.as_array()) {
+                for item in arr {
+                    let Some(id) = item.get("id").and_then(|v| v.as_u64()) else {
+                        continue;
+                    };
+                    let slug = item
+                        .get("slug")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_lowercase();
+                    let name = item
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_lowercase();
+                    parsed.push((slug, name, id as u32));
+                }
+            }
+            if !parsed.is_empty() {
+                state
+                    .cf_categories_cache
+                    .write()
+                    .unwrap()
+                    .insert(class_id, parsed.clone());
+            }
+            parsed
+        }
+    };
+
+    for cand in candidates {
+        if let Some((_, _, id)) = cats.iter().find(|(s, _, _)| s == cand) {
+            return Some(*id);
+        }
+    }
+    for cand in candidates {
+        if let Some((_, _, id)) = cats
+            .iter()
+            .find(|(s, n, _)| s.contains(cand) || n.contains(cand))
+        {
+            return Some(*id);
+        }
+    }
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
 pub async fn search_content(
     state: &AppState,
     content_type: &str,
@@ -717,6 +833,8 @@ pub async fn search_content(
     inst_id: &str,
     offset: usize,
     sort: &str,
+    category: &str,
+    env_filter: &str,
 ) -> Value {
     let Some(inst) = state.find_instance(inst_id) else {
         return json!({ "ok": false, "error": "Сборка не найдена" });
@@ -747,6 +865,29 @@ pub async fn search_content(
             }
         } else if !is_legacy_version(mc_ver) {
             facets.push(json!([format!("versions:{}", mc_ver)]));
+        }
+
+        let clean_cat = category.trim().to_lowercase();
+        if !clean_cat.is_empty() && clean_cat != "all" {
+            facets.push(json!([format!("categories:{}", clean_cat)]));
+        }
+
+        if ctype == "mod" {
+            match env_filter.trim().to_lowercase().as_str() {
+                "client" => {
+                    facets.push(json!(["client_side:required", "client_side:optional"]));
+                    facets.push(json!(["server_side:unsupported", "server_side:optional"]));
+                }
+                "server" => {
+                    facets.push(json!(["server_side:required", "server_side:optional"]));
+                    facets.push(json!(["client_side:unsupported", "client_side:optional"]));
+                }
+                "both" => {
+                    facets.push(json!(["client_side:required"]));
+                    facets.push(json!(["server_side:required"]));
+                }
+                _ => {}
+            }
         }
 
         let mut mr_index = match sort {
@@ -836,6 +977,14 @@ pub async fn search_content(
         }
         if ctype == "mod" {
             params.push(("modLoaderType", cf_loader_id(loader).unwrap_or(0).to_string()));
+        }
+        let clean_cat = category.trim().to_lowercase();
+        if !clean_cat.is_empty() && clean_cat != "all" {
+            if let Some(cid) =
+                resolve_cf_category_id(state, &cf_key, cf_class_id(ctype), &clean_cat).await
+            {
+                params.push(("categoryId", cid.to_string()));
+            }
         }
         if !clean_query.is_empty() {
             params.push(("searchFilter", clean_query.to_string()));

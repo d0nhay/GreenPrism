@@ -290,7 +290,7 @@
   }
 
   function initAllCustomSelects() {
-    ['targetInstanceSelect', 'sortSelect', 'mpSortSelect', 'newInstVersion', 'rawZipVersion', 'editLoaderVersion'].forEach(upgradeSelect);
+    ['targetInstanceSelect', 'sortSelect', 'mpSortSelect', 'newInstVersion', 'createCopySettingsFrom', 'rawZipVersion', 'editLoaderVersion'].forEach(upgradeSelect);
   }
 
   function setAmbient(hexColor) {
@@ -412,6 +412,7 @@
       if (clr) clr.style.display = 'none';
       if (hint) hint.textContent = 'PNG, JPG, WEBP или GIF до 2 МБ';
     }
+    if (typeof updateCreatePreview === 'function') updateCreatePreview();
   }
   async function pickCreateCustomIcon() {
     const res = await window.pywebview.api.pick_custom_icon_file();
@@ -737,8 +738,13 @@
     if (!document.getElementById('view-instance').classList.contains('active') || detailTab !== 'logs') return;
     const box = document.getElementById('liveLogBox');
     if (!box) return;
+    const filtered = typeof logLineMatchesFilter === 'function' ? chunk.filter(logLineMatchesFilter) : chunk;
+    if (typeof updateLogFilterCounts === 'function') updateLogFilterCounts();
+    if (!filtered.length) return;
     const wasAtBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
-    const html = chunk.map(formatLogLine).join('');
+    const emptyEl = box.querySelector('.log-empty-hint');
+    if (emptyEl) emptyEl.remove();
+    const html = filtered.map(formatLogLine).join('');
     box.insertAdjacentHTML('beforeend', html);
     while (box.childElementCount > MAX_LIVE_LOG_LINES) {
       box.firstElementChild.remove();
@@ -1075,6 +1081,7 @@
     renderInstances();
     populateTargetSelect();
     populateVersionSelect();
+    if (typeof populateCreateCopySettingsSelect === 'function') populateCreateCopySettingsSelect();
 
     if (detailInstId && document.getElementById('view-instance').classList.contains('active')) {
       renderDetailHeader();
@@ -1165,7 +1172,8 @@
         <span class="tb-crumb-cur">${esc(pNames[browseContentType] || 'Ресурспаки')}</span>
       `;
     } else if (activeNav === 'modpacks') {
-      el.innerHTML = `<span class="tb-crumb-cur">${PLATFORM_ICONS.Modrinth || ''}Модпаки</span>`;
+      const p = (typeof mpPlatform !== 'undefined' && mpPlatform) ? mpPlatform : 'Modrinth';
+      el.innerHTML = `<span class="tb-crumb-cur" style="color:var(--muted);">Модпаки</span><span class="tb-crumb-sep">›</span><span class="tb-crumb-cur">${PLATFORM_ICONS[p] || ''}${esc(p)}</span>`;
     } else if (activeNav === 'create') {
       el.innerHTML = `<span class="tb-crumb-cur">Создать сборку</span>`;
     } else if (activeNav === 'settings') {
@@ -1197,6 +1205,7 @@
       }
       document.getElementById('searchInput').placeholder = CONTENT_LABELS[browseContentType].placeholder;
       setAmbient(currentPlatform === 'CurseForge' ? '#f16436' : null);
+      if (typeof renderBrowseFilterChips === 'function') renderBrowseFilterChips();
       populateTargetSelect(preferInstId);
       runSearch(true);
     } else if (name === 'modpacks') {
@@ -1224,10 +1233,13 @@
   function setPackType(ctype) {
     browseContentType = ctype;
     lastPackType = ctype;
+    if (typeof browseCategory !== 'undefined') browseCategory = '';
+    if (typeof browseEnv !== 'undefined') browseEnv = 'all';
     document.querySelectorAll('#packTypeTabs .sub-tab').forEach(t =>
       t.classList.toggle('active', t.dataset.ctype === ctype)
     );
     document.getElementById('searchInput').placeholder = CONTENT_LABELS[ctype].placeholder;
+    if (typeof renderBrowseFilterChips === 'function') renderBrowseFilterChips();
     updateTitlebarBreadcrumb();
     runSearch(true);
   }
